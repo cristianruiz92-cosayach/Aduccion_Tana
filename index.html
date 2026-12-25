@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Gemelo digital · Aducción de agua de mar EB-0 → EB-1 → EB-2</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#cfe0ec;overflow:hidden}
+#panel{position:absolute;top:8px;left:8px;background:#fffffff0;padding:10px;border-radius:8px;max-height:94vh;overflow:auto;font-size:12px;width:340px;box-shadow:0 2px 10px #0004}
+button{margin:2px;padding:4px 8px;cursor:pointer}
+table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1px solid #ddd;text-align:left}
+.OK,.Operando{color:#0a7d2c}.Detenida,.Detenido{color:#888}.ALERTA{color:#c80}.ALARMA{color:#c00;font-weight:700}
+.lbl{background:#fffe;border:1px solid #333;border-radius:4px;padding:1px 4px;font-size:11px;white-space:nowrap}
+.big{font-size:13px;font-weight:700;border-width:2px}
+#tip{position:absolute;background:#000c;color:#fff;padding:3px 6px;border-radius:4px;font-size:12px;display:none;pointer-events:none}
+.sw{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:middle;border:1px solid #555}
+#msg{color:#a60;margin:4px 0}
+small{color:#666}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="panel"><b>Aducción de agua de mar · SCM Bullmine</b>
+<div id="upd" style="margin:4px 0"></div><div id="msg">Cargando relieve y fotos satelitales…</div>
+<div><button data-v="all">Ruta completa</button><button data-v="eb0">EB-0</button><button data-v="eb1">EB-1</button><button data-v="eb2">EB-2</button></div>
+<div style="margin:6px 0">Exageración del relieve: <input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">×1</span></div>
+<div style="margin:6px 0">Calidad de texturas: <select id="q"><option value="1">Estándar (19 m/px)</option><option value="2" selected>Alta (9,5 m/px)</option><option value="3">Máxima (4,8 m/px)</option></select><br><small>Cerca de cada estación: hasta 0,6 m/px</small></div>
+<div style="margin:6px 0">Trazado real (KML o CSV lat,lon): <input id="kml" type="file" accept=".kml,.csv,.txt,.json"></div>
+<div id="route" style="margin:4px 0"></div>
+<div><span class="sw" style="background:#9ea3a8"></span>Tubería de acero 14" &nbsp; <span class="sw" style="background:#141414"></span>Tubería HDPE</div>
+<hr><table id="tbl"></table>
+<small>Relieve: AWS Terrain Tiles. Imágenes: Esri World Imagery (© Esri, Maxar, Earthstar Geographics). Trazado EB-1→EB-2 estimado según las cotas del plano de perfil, hasta cargar el KML.</small></div>
+<div id="tip"></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+const CSV_URL='datos.csv', TRACE_URL='trazado.csv', REFRESH_MS=30000, MAX_MIN=15;
+const D={"perfil": [[0, 40.06], [100, 72.24], [200, 111.14], [300, 151.86], [400, 187.71], [500, 224.81], [600, 250.84], [700, 278.61], [800, 310.44], [900, 338.86], [1000, 364.67], [1100, 389.97], [1200, 411.89], [1300, 431.25], [1400, 444.35], [1500, 466.73], [1600, 486.05], [1700, 499.78], [1800, 513.18], [1900, 524.24], [2000, 535.26], [2100, 545.66], [2200, 553.75], [2300, 570.64], [2400, 572.91], [2500, 609.49], [2600, 649.23], [2700, 689.13], [2800, 717.22], [2900, 741.6], [3000, 765.08], [3100, 794.42], [3200, 824.28], [3300, 849.55], [3400, 874.56], [3500, 906.16], [3600, 930.98], [3700, 940.14], [3800, 947.73], [3900, 956.5], [4000, 964.3], [4100, 966.37], [4200, 967.35], [4300, 973.66], [4400, 977.2], [4500, 980.32], [4600, 984.51], [4700, 986.51], [4800, 988.7], [4900, 990.81], [5000, 991.27], [5100, 991.14], [5200, 992.04], [5300, 992.63], [5400, 989.25], [5500, 987.19], [5600, 984.32], [5700, 978.84], [5800, 975.96], [5900, 966.71], [6000, 964.85], [6100, 961.33], [6200, 959.38], [6300, 959.05], [6400, 959.56], [6500, 959.91], [6600, 961.39], [6700, 962.32], [6800, 964.78], [6900, 967.22], [7000, 968.88], [7248, 964.34], [8314, 955.18], [9404, 975.19], [10350, 1020.47], [11292, 1060.94], [11437, 1072.56], [11544, 1086.48], [11770, 1070.04], [12105, 1041.12], [12819, 987.52], [13554, 982.7], [14403, 988.43], [14845, 1029.3], [15827, 1032.9], [16666, 1050.33], [16830, 1058.22], [17505, 1037.19], [18150, 1056.79], [18965, 1085.15], [18975, 1085.3], [18986, 1085.42], [19655, 1032.5], [20154, 997.25], [20885, 1001.01], [21142, 1001.92], [21560, 1005.95], [22020, 1008.07], [22800, 1014.64], [23620, 1023.77], [24194, 1026.9], [26040, 1047.29], [27344, 1043.59], [27750, 1044.11], [27885, 1043.71], [28010, 1049.83], [28170, 1052.08], [28728, 1050.0]], "venteos": [[1, 675, 271.89], [2, 1330, 434.86], [3, 2325, 571.18], [4, 2766, 711.19], [9, 4972, 991.24], [10, 5231, 992.47], [11, 6315, 959.11], [12, 7248, 964.34], [13, 8314, 955.18], [14, 9404, 975.19], [15, 10350, 1020.47], [16, 11292, 1060.94], [17, 11437, 1072.56], [18, 11544, 1086.48], [19, 11770, 1070.04], [20, 12105, 1041.12], [21, 12819, 987.52], [22, 13554, 982.7], [23, 14403, 988.43], [24, 14845, 1029.3], [25, 15827, 1032.9], [26, 16666, 1050.33], [27, 16830, 1058.22], [28, 17505, 1037.19], [29, 18150, 1056.79], [30, 18965, 1085.15], [31, 18975, 1085.3], [32, 18986, 1085.42], [33, 19655, 1032.5], [34, 20154, 997.25], [35, 20885, 1001.01], [36, 21142, 1001.92], [37, 21560, 1005.95], [38, 22020, 1008.07], [39, 22800, 1014.64], [40, 23620, 1023.77], [41, 24194, 1026.9], [42, 26040, 1047.29], [43, 27344, 1043.59], [44, 27750, 1044.11], [45, 27885, 1043.71], [46, 28010, 1049.83], [47, 28170, 1052.08]]}, VENT=D.venteos, DESIGN_LEN=28728;
+const LAT0=-19.527580, LON0=-70.201340;
+const KX=111320*Math.cos(LAT0*Math.PI/180), KY=110700;
+const toXZ=(lat,lon)=>[(lon-LON0)*KX,-(lat-LAT0)*KY];
+const toLL=(x,z)=>[LAT0-z/KY,LON0+x/KX];
+const ST={'EB-0':[-19.525875,-70.205261],'EB-1':[LAT0,LON0],'EB-2':[-19.450065,-69.978757]};
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+let EXAG=1;
+// ---------- mosaicos de tiles ----------
+const IMGU=(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const DEMU=(z,x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const loadImg=url=>new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=url});
+function wpx(lat,lon,z){const n=256*2**z,s=Math.sin(lat*Math.PI/180);return [(lon+180)/360*n,(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n]}
+async function mosaic(b,z,urlFn){
+ const [xa,ya]=wpx(b.n,b.w,z),[xb,yb]=wpx(b.s,b.e,z);
+ const tx0=Math.floor(xa/256),tx1=Math.floor(xb/256),ty0=Math.floor(ya/256),ty1=Math.floor(yb/256);
+ const W=(tx1-tx0+1)*256,H=(ty1-ty0+1)*256,c=document.createElement('canvas');c.width=W;c.height=H;
+ const g=c.getContext('2d',{willReadFrequently:true});let ok=0,total=0;const jobs=[];
+ for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){total++;jobs.push(loadImg(urlFn(z,tx,ty)).then(im=>{if(im){g.drawImage(im,(tx-tx0)*256,(ty-ty0)*256);ok++}}))}
+ await Promise.all(jobs);
+ return {c,g,W,H,px0:tx0*256,py0:ty0*256,z,ok,total};
+}
+function toDEM(m){if(!m||!m.ok)return null;const d=m.g.getImageData(0,0,m.W,m.H).data,h=new Float32Array(m.W*m.H);
+ for(let i=0;i<h.length;i++){h[i]=d[i*4+3]?d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768:0}return {h,W:m.W,H:m.H,px0:m.px0,py0:m.py0,z:m.z}}
+function elevFrom(dem,lat,lon){if(!dem)return null;const [px,py]=wpx(lat,lon,dem.z);
+ const x=clamp(px-dem.px0,0,dem.W-1.001),y=clamp(py-dem.py0,0,dem.H-1.001),x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,i=y0*dem.W+x0,h=dem.h;
+ return h[i]*(1-fx)*(1-fy)+h[i+1]*fx*(1-fy)+h[i+dem.W]*(1-fx)*fy+h[i+dem.W+1]*fx*fy}
+// ---------- escena ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xbfd8ea);scene.fog=new THREE.Fog(0xcfe0ec,25000,110000);
+const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,1,250000);
+const rr=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});rr.setPixelRatio(Math.min(devicePixelRatio,2));rr.setSize(innerWidth,innerHeight);rr.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(rr.domElement);
+const l2=new CSS2DRenderer();l2.setSize(innerWidth,innerHeight);l2.domElement.style.cssText='position:absolute;top:0;pointer-events:none';document.body.appendChild(l2.domElement);
+const ctl=new OrbitControls(cam,rr.domElement);ctl.maxPolarAngle=Math.PI*0.495;ctl.maxDistance=90000;
+scene.add(new THREE.HemisphereLight(0xffffff,0x9a8a70,1.0));
+const sun=new THREE.DirectionalLight(0xfff2dd,1.5);sun.position.set(-8000,9000,6000);scene.add(sun);
+const terrG=new THREE.Group(),pipeG=new THREE.Group(),stG=new THREE.Group();scene.add(terrG,pipeG,stG);
+const labS=[],labP=[];
+function lbl(txt,parent,y,cls,list){const d=document.createElement('div');d.className='lbl '+(cls||'');d.textContent=txt;const o=new CSS2DObject(d);o.position.set(0,y,0);parent.add(o);list.push(d);return d}
+function clearG(g,list){for(const c of [...g.children]){c.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});g.remove(c)}list.forEach(e=>e.remove());list.length=0}
+const S={regDEM:null,chunks:[],tok:0,patches:[],route0:null,route1:null,custom:null,L1:DESIGN_LEN,flow:{speed:0,ph:0,curve:null,dots:[]},R:2,objs:{},beacons:{},detail:[],vent:[]};
+function gE(x,z){const [lat,lon]=toLL(x,z);for(const p of S.patches){const b=p.b;if(p.dem&&lat<=b.n&&lat>=b.s&&lon>=b.w&&lon<=b.e)return elevFrom(p.dem,lat,lon)}
+ return elevFrom(S.regDEM,lat,lon)??0}
+// ---------- terreno ----------
+function terrain(b,step,dem,img,lift,patch){
+ const wm=(b.e-b.w)*KX,hm=(b.n-b.s)*KY,nx=Math.max(2,Math.round(wm/step)),nz=Math.max(2,Math.round(hm/step));
+ const pos=new Float32Array((nx+1)*(nz+1)*3),uv=new Float32Array((nx+1)*(nz+1)*2);let k=0,u=0;
+ for(let j=0;j<=nz;j++){const lat=b.n-(b.n-b.s)*j/nz;for(let i=0;i<=nx;i++){const lon=b.w+(b.e-b.w)*i/nx;const [x,z]=toXZ(lat,lon);
+  pos[k++]=x;pos[k++]=(elevFrom(dem,lat,lon)??0)*EXAG+lift;pos[k++]=z;
+  if(img&&img.ok){const [px,py]=wpx(lat,lon,img.z);uv[u++]=(px-img.px0)/img.W;uv[u++]=1-(py-img.py0)/img.H}else{uv[u++]=0;uv[u++]=0}}}
+ const idx=new Uint32Array(nx*nz*6);let t=0;
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,bb=a+1,c=a+nx+1,d=c+1;idx[t++]=a;idx[t++]=c;idx[t++]=bb;idx[t++]=bb;idx[t++]=c;idx[t++]=d}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
+ let mat;if(img&&img.ok){const tx=new THREE.CanvasTexture(img.c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=rr.capabilities.getMaxAnisotropy();mat=new THREE.MeshStandardMaterial({map:tx,roughness:1,metalness:0})}
+ else mat=new THREE.MeshStandardMaterial({color:0xb99d72,roughness:1,flatShading:true});
+ if(patch){mat.polygonOffset=true;mat.polygonOffsetFactor=-2;mat.polygonOffsetUnits=-2}
+ return new THREE.Mesh(g,mat);
+}
+// ---------- rutas ----------
+function sample(poly,step){const cum=[0];for(let i=1;i<poly.length;i++)cum.push(cum[i-1]+Math.hypot(poly[i][0]-poly[i-1][0],poly[i][1]-poly[i-1][1]));
+ const L=cum[cum.length-1],n=Math.max(2,Math.ceil(L/step)),pts=[];let j=1;
+ for(let i=0;i<=n;i++){const d=i/n*L;while(j<poly.length-1&&cum[j]<d)j++;const t=(d-cum[j-1])/Math.max(1e-6,cum[j]-cum[j-1]);
+  pts.push({x:poly[j-1][0]+(poly[j][0]-poly[j-1][0])*t,z:poly[j-1][1]+(poly[j][1]-poly[j-1][1])*t,s:d})}
+ return {pts,L}}
+function elevAt(m){const P=D.perfil;if(m<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++)if(m<=P[i][0]){const a=P[i-1],b=P[i];return a[1]+(b[1]-a[1])*(m-a[0])/(b[0]-a[0])}return P[P.length-1][1]}
+function fitRoute(r){
+ const pts=r.pts,n=pts.length,K=40,STP=50,NK=2*K+1,LAM=4,MAXD=2;
+ const nrm=pts.map((p,i)=>{const a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,n-1)],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;return [-dz/l,dx/l]});
+ const cost=new Float32Array(n*NK),from=new Int16Array(n*NK);
+ const nodeC=(i,k)=>{const p=pts[i],o=(k-K)*STP;return Math.min(Math.abs(gE(p.x+nrm[i][0]*o,p.z+nrm[i][1]*o)-elevAt(p.s/r.L*DESIGN_LEN)),60)};
+ for(let k=0;k<NK;k++){cost[k]=k===K?0:1e6;from[k]=k}
+ for(let i=1;i<n;i++)for(let k=0;k<NK;k++){let best=1e9,bj=k;
+  for(let d=-MAXD;d<=MAXD;d++){const j=k+d;if(j<0||j>=NK)continue;const c=cost[(i-1)*NK+j]+LAM*Math.abs(d);if(c<best){best=c;bj=j}}
+  cost[i*NK+k]=best+nodeC(i,k)+((i===n-1&&k!==K)?1e6:0);from[i*NK+k]=bj}
+ let k=K;const ks=new Array(n);for(let i=n-1;i>=0;i--){ks[i]=k;k=from[i*NK+k]}
+ const off=ks.map((v,i)=>{let s=0,c=0;for(let j=Math.max(0,i-3);j<=Math.min(n-1,i+3);j++){s+=ks[j]-K;c++}return (i===0||i===n-1?0:s/c)*STP});
+ let L=0;const np=pts.map((p,i)=>({x:p.x+nrm[i][0]*off[i],z:p.z+nrm[i][1]*off[i]}));
+ pts.forEach((p,i)=>{if(i>0)L+=Math.hypot(np[i].x-np[i-1].x,np[i].z-np[i-1].z);p.x=np[i].x;p.z=np[i].z;p.s=L});r.L=L}
+function makeRoutes(){
+ const e0=toXZ(...ST['EB-0']),e1=toXZ(...ST['EB-1']),e2=toXZ(...ST['EB-2']);
+ const bend=[e0[0]+62,e0[1]-18],p2=[e0[0]+390,e0[1]+167];
+ S.route0=sample([e0,bend,p2,e1],20);
+ const poly1=S.custom?S.custom.map(p=>toXZ(p[0],p[1])):[e1,e2];
+ S.route1=sample(poly1,40);if(!S.custom)fitRoute(S.route1);S.L1=S.route1.L;
+ S.route0.pts.forEach(p=>p.h=gE(p.x,p.z));S.route1.pts.forEach(p=>p.h=elevAt(p.s/S.L1*DESIGN_LEN));
+ $('route').innerHTML=`Largo del trazado EB-1→EB-2: <b>${(S.L1/1000).toFixed(2)} km</b> (diseño 28,73 km)${S.custom?' · KML cargado':' · trazado estimado, ajustado a las cotas del perfil'}`;
+}
+const BLACK=()=>new THREE.MeshStandardMaterial({color:0x141414,roughness:.55,metalness:.05});
+const STEEL=()=>new THREE.MeshStandardMaterial({color:0x9ea3a8,roughness:.35,metalness:.35});
+function tube(pts,R,mat){const c=new THREE.CatmullRomCurve3(pts,false,'centripetal');return new THREE.Mesh(new THREE.TubeGeometry(c,Math.max(8,pts.length*2),R,8),mat)}
+function buildPipes(){
+ clearG(pipeG,labP);S.vent=[];
+ const dist=cam.position.distanceTo(ctl.target);const R=clamp(dist*0.0012,.25,20);S.R=R;
+ const V=(p,dy)=>new THREE.Vector3(p.x,p.h*EXAG+R+(dy||0),p.z);
+ // EB-0 -> EB-1 (HDPE 560)
+ pipeG.add(tube(S.route0.pts.map(p=>V(p)),R*1.2,BLACK()));
+ // toma submarina 200 m al oeste de EB-0
+ const e0=toXZ(...ST['EB-0']),ip=[];for(let i=0;i<=20;i++){const x=e0[0]-i*10,z=e0[1],h=Math.max(gE(x,z),-6);ip.push(new THREE.Vector3(x,h*EXAG+R*.8,z))}
+ pipeG.add(tube(ip,R*1.2,BLACK()));const tm=new THREE.Mesh(new THREE.BoxGeometry(R*5,R*3,R*5),new THREE.MeshStandardMaterial({color:0x555555}));tm.position.copy(ip[ip.length-1]);pipeG.add(tm);lbl('Toma submarina (200 m)',tm,R*3,'',labP);
+ // EB-1 -> EB-2
+ const pts=S.route1.pts;let seg=[],type=null;
+ const mOf=p=>p.s/S.L1*DESIGN_LEN, tOf=m=>m<5377?'s':'h';
+ for(const p of pts){const t=tOf(mOf(p));if(type&&t!==type&&seg.length>1){seg.push(V(p));pipeG.add(tube(seg,R,type==='s'?STEEL():BLACK()));seg=[]}type=t;seg.push(V(p))}
+ if(seg.length>1)pipeG.add(tube(seg,R,type==='s'?STEEL():BLACK()));
+ // collares de cambio de clase
+ const marks=[[5377,'km 5+377 · acero → HDPE PN20'],[10400,'km 10+400 · PN20 → PN16'],[14487,'km 14+487 · PN16 → PN10'],[26490,'km 26+490 · atravieso eléctrico PN16'],[26936,'km 26+936 · PN10']];
+ for(const [m,t] of marks){let b=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.abs(mOf(p)-m);if(d<bd){bd=d;b=i}});
+  const p=pts[b],q=pts[Math.min(b+1,pts.length-1)],r=pts[Math.max(b-1,0)];
+  const tg=new THREE.Vector3(q.x-r.x,(q.h-r.h)*EXAG,q.z-r.z).normalize();
+  const col=new THREE.Mesh(new THREE.CylinderGeometry(R*1.6,R*1.6,R*1.5,16),new THREE.MeshStandardMaterial({color:0xe67e22}));
+  col.position.copy(V(p));col.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tg);pipeG.add(col);
+  const o=new THREE.Object3D();o.position.copy(V(p,R*8));pipeG.add(o);lbl(t,o,0,'',labP)}
+ // venteos
+ for(const v of VENT){const s=v[1]/DESIGN_LEN*S.L1;let b=0;while(b<pts.length-1&&pts[b].s<s)b++;const p=pts[b];
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(R*.45,R*.45,R*6,8),STEEL());m.position.set(p.x,p.h*EXAG+R*3.5,p.z);
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(R*.9,10,10),new THREE.MeshStandardMaterial({color:0xf1c40f}));hd.position.set(0,R*3.4,0);m.add(hd);
+  hd.userData.t=`Venteo ${String(v[0]).padStart(2,'0')} · km ${Math.floor(v[1]/1000)}+${String(v[1]%1000).padStart(3,'0')} · cota diseño ${v[2]} m`;pipeG.add(m);S.vent.push(hd)}
+ // curva de flujo
+ const all=[...S.route0.pts.map(p=>V(p)),...pts.map(p=>V(p))];
+ const curve=new THREE.CatmullRomCurve3(all);curve.arcLengthDivisions=4000;S.flow.curve=curve;
+ for(const d of S.flow.dots){d.geometry.dispose();scene.remove(d)}S.flow.dots=[];
+ const gg=new THREE.SphereGeometry(R*1.5,8,8),mm=new THREE.MeshBasicMaterial({color:0x4fc3f7});
+ for(let i=0;i<220;i++){const d=new THREE.Mesh(gg,mm);d.visible=false;scene.add(d);S.flow.dots.push(d)}
+}
+// ---------- estaciones ----------
+function beacon(id,name,x,z,y,col){const b=new THREE.Mesh(new THREE.CylinderGeometry(4,4,220,10),new THREE.MeshStandardMaterial({color:col}));b.position.set(x,y+110,z);stG.add(b);S.beacons[id]=b;lbl(name,b,125,'big',labS)}
+function buildStations(){
+ clearG(stG,labS);S.objs={};S.beacons={};S.detail=[];
+ // EB-1: patio (metros, orientado con el norte arriba como en la foto aérea)
+ const [x1,z1]=toXZ(...ST['EB-1']);const y1=gE(x1,z1)*EXAG;
+ const Y=new THREE.Group();Y.position.set(x1-116.5,y1+.4,z1+66);stG.add(Y);
+ const Pm=(px,py)=>[px*.1,-(1066-py)*.1],M=(c,o)=>new THREE.MeshStandardMaterial({color:c,roughness:.8,...(o||{})});
+ const els=[];const dl=(t,o,dy)=>{els.push(lbl(t,o,dy,'',labS))};
+ function bx(id,px,py,w,d,h,c,o,z0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,o));const [x,z]=Pm(px,py);m.position.set(x+w/2,(z0||0)+h/2,z-d/2);Y.add(m);if(id)S.objs[id]=m;return m}
+ function cl(id,px,py,r,h,c,hz){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,28),M(c));const [x,z]=Pm(px,py);if(hz){m.rotation.z=Math.PI/2;m.position.set(x+h/2,r,z)}else m.position.set(x,h/2,z);Y.add(m);if(id)S.objs[id]=m;return m}
+ const slab=new THREE.Mesh(new THREE.BoxGeometry(165,3,112),M(0xd2bf94));slab.position.set(80,-1.4,-53);Y.add(slab);
+ bx(null,70,450,39.5,15,.3,0x8f8f8f);
+ for(let i=0;i<5;i++){const g=bx('G'+(i+1),80+i*78,450,5,15,3.2,0xc9b27c,{},.3);dl('G'+(i+1),g,6)}
+ dl('Sala control / eléctrica',bx('SALA',495,530,6.5,24.5,4,0xe6d5a8),8);
+ for(const [id,px,py,c] of [['100-TK-101',925,468,0x1fa36b],['100-TK-102',928,383,0x2e8b57],['100-TK-103',928,293,0x2e8b57]])dl(id,cl(id,px,py,3.8,3.8,c),7);
+ bx(null,1075,590,18,36.8,9,0xf0e2b0,{transparent:true,opacity:.4});
+ dl('PP-101 diésel',bx('100-PP-101',1115,560,11,3,2.2,0x1f4e9c,{},.3),6);dl('PP-109 eléctrica',bx('100-PP-109',1115,400,11,2,2.2,0xd97b1a,{},.3),6);
+ dl('Diésel 40 m³',cl('DT-01',75,610,1.7,11,0xd9c9a0,true),5);cl('DT-02',255,610,1.7,11,0xd9c9a0,true);
+ dl('Piscina emergencia 4000 m³',bx('100-PS-101',665,975,78.5,27.5,.4,0x6aa5c8,{transparent:true,opacity:.85}),5);
+ S.detail.push({c:new THREE.Vector3(x1,y1,z1),r:700,els});
+ beacon('EB-1','EB-1 Sala de bombas',x1,z1,y1,0x1f4e9c);
+ // EB-0
+ const [x0,z0]=toXZ(...ST['EB-0']);const y0=gE(x0,z0)*EXAG;
+ const E0=new THREE.Group();E0.position.set(x0,y0,z0);stG.add(E0);
+ const bl=new THREE.Mesh(new THREE.BoxGeometry(18,4,9),M(0xe6d5a8));bl.position.set(0,2,0);E0.add(bl);
+ for(let i=0;i<3;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,3,20),M(0x2e8b57));t.position.set(-6+i*4,1.5,8);E0.add(t);S.objs['000-TK-00'+(i+1)]=t}
+ for(let i=0;i<5;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.2),M(0x1f4e9c));p.position.set(-6+i*3,4.6,0);E0.add(p);S.objs['000-PP-00'+(i+1)]=p}
+ S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[lbl('EB-0: 5 bombas · 2 filtros AMIAD · 3 estanques',bl,6,'',labS)]});
+ beacon('EB-0','EB-0 Bocatoma',x0,z0,y0,0x00897b);
+ // EB-2
+ const [x2,z2]=toXZ(...ST['EB-2']);const y2=gE(x2,z2)*EXAG;
+ const e2=new THREE.Mesh(new THREE.BoxGeometry(24,5,14),M(0xe6d5a8));e2.position.set(x2,y2+2.5,z2);stG.add(e2);
+ S.detail.push({c:new THREE.Vector3(x2,y2,z2),r:600,els:[lbl('EB-2 · hacia planta TANA',e2,8,'',labS)]});
+ beacon('EB-2','EB-2',x2,z2,y2,0xc0392b);
+}
+function buildAll(){
+ clearG(terrG,[]);
+ for(const c of S.chunks)terrG.add(terrain(c.b,50,S.regDEM,c.img,0,false));
+ for(const p of S.patches)if(p.dem&&p.img&&p.img.ok)terrG.add(terrain(p.b,4,p.dem,p.img,.3,true));
+ makeRoutes();buildStations();buildPipes();
+}
+// ---------- vistas ----------
+function view(k){const e1=stationVec('EB-1'),e2=stationVec('EB-2'),e0=stationVec('EB-0');
+ if(k==='all'){const c=e1.clone().add(e2).multiplyScalar(.5);cam.position.set(c.x-4000,9000,c.z+17000);ctl.target.set(c.x,300,c.z)}
+ if(k==='eb0'){cam.position.set(e0.x+260,e0.y+110,e0.z+300);ctl.target.set(e0.x-20,e0.y,e0.z)}
+ if(k==='eb1'){cam.position.set(e1.x-110,e1.y+95,e1.z+175);ctl.target.set(e1.x,e1.y,e1.z)}
+ if(k==='eb2'){cam.position.set(e2.x-260,e2.y+150,e2.z+330);ctl.target.set(e2.x,e2.y,e2.z)}
+ ctl.update()}
+function stationVec(id){const [x,z]=toXZ(...ST[id]);return new THREE.Vector3(x,gE(x,z)*EXAG,z)}
+document.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
+let exT;$('ex').oninput=()=>{EXAG=+$('ex').value;$('exv').textContent='×'+EXAG;clearTimeout(exT);exT=setTimeout(()=>{buildAll();load()},250)};
+// ---------- trazado real ----------
+function parseTrace(t){const pts=[];const blk=t.match(/<coordinates>[\s\S]*?<\/coordinates>/g);
+ if(blk){for(const b of blk)b.replace(/<\/?coordinates>/g,'').trim().split(/\s+/).forEach(s=>{const a=s.split(',').map(Number);if(a.length>=2&&isFinite(a[0])&&isFinite(a[1]))pts.push([a[1],a[0]])})}
+ else t.split(/\r?\n/).forEach(l=>{const a=l.split(/[;,\s]+/).map(Number);if(a.length>=2&&isFinite(a[0])&&isFinite(a[1])&&Math.abs(a[0])<90&&Math.abs(a[1])>60)pts.push([a[0],a[1]])});
+ if(pts.length<2)return null;const d=(p,q)=>Math.hypot((p[0]-q[0])*KY,(p[1]-q[1])*KX);
+ if(d(pts[0],ST['EB-2'])<d(pts[0],ST['EB-1']))pts.reverse();return pts}
+function setTrace(t){const p=parseTrace(t);if(!p){$('msg').textContent='No pude leer coordenadas del archivo.';return}S.custom=p;buildAll();load()}
+$('kml').onchange=async e=>{const f=e.target.files[0];if(f)setTrace(await f.text())};
+// ---------- datos ----------
+const sev={OK:0,Operando:0,Detenida:0,Detenido:0,ALERTA:1,ALARMA:2},col={OK:0x2ca02c,Operando:0x2ca02c,Detenida:0x888888,Detenido:0x888888,ALERTA:0xe6a800,ALARMA:0xd62728};
+async function load(){
+ let t;try{t=await (await fetch(CSV_URL+'?t='+Date.now())).text()}catch(e){return}
+ const L=t.trim().split(/\r?\n/),H=L[0].split(',');const rows=L.slice(1).map(x=>Object.fromEntries(x.split(',').map((v,i)=>[H[i],v])));
+ let h='<tr><th>ID</th><th>Q L/s</th><th>P bar</th><th>Niv %</th><th>kW</th><th>Estado</th></tr>',last=null;
+ for(const d of rows){const o=S.objs[d.id];if(o&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
+  h+=`<tr><td>${d.id}</td><td>${d.caudal_Ls}</td><td>${d.presion_bar}</td><td>${d.nivel_pct}</td><td>${d.kw}</td><td class="${d.estado}">${d.estado}</td></tr>`;
+  if(d.actualizado)last=d.actualizado;if(d.id==='FM-EB1')S.flow.speed=(+d.caudal_Ls||0)/75*60}
+ for(const st of ['EB-0','EB-1','EB-2']){let s=0;rows.filter(x=>x.estacion===st).forEach(x=>s=Math.max(s,sev[x.estado]||0));
+  const b=S.beacons[st];if(b){b.material.color.setHex([0x2ca02c,0xe6a800,0xd62728][s]);
+   const f=rows.find(x=>x.id==='FM-'+st.replace('-',''))||{},p=rows.find(x=>x.id==='PT-'+st.replace('-',''))||{};
+   const el=b.children[0]&&b.children[0].element;if(el)el.textContent=st+(f.caudal_Ls?' · '+f.caudal_Ls+' L/s':'')+(p.presion_bar?' · '+p.presion_bar+' bar':'')}}
+ $('tbl').innerHTML=h;const age=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null;
+ $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'')}
+// ---------- arranque ----------
+const REG={n:-19.43,s:-19.55,w:-70.215,e:-69.965};
+const QZ={1:[13,17],2:[14,18],3:[15,18]};
+async function bestMosaic(b,zs){let last=null;for(const z of zs){const m=await mosaic(b,z,IMGU);if(m.ok===m.total)return m;last=m}return last&&last.ok>0.9*last.total?last:null}
+async function loadImagery(){
+ const tok=++S.tok,q=+$('q').value,[zr,zp]=QZ[q];$('msg').textContent='Cargando imágenes satelitales…';
+ const NX=4,NZ=2,ch=[];
+ for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++)ch.push({b:{n:REG.n-(REG.n-REG.s)*j/NZ,s:REG.n-(REG.n-REG.s)*(j+1)/NZ,w:REG.w+(REG.e-REG.w)*i/NX,e:REG.w+(REG.e-REG.w)*(i+1)/NX}});
+ await Promise.all(ch.map(async c=>{c.img=await mosaic(c.b,zr,IMGU)}));
+ if(tok!==S.tok)return;
+ S.chunks=ch;S.patches=[];const ok=ch.filter(c=>c.img.ok).length;
+ $('msg').textContent=S.regDEM?(ok?`Texturas cargadas (zoom ${zr}, ${ok}/${ch.length} bloques).`:'Relieve cargado; sin imágenes satelitales (revisa la conexión).'):'Sin acceso a los mapas: se muestra terreno plano.';
+ buildAll();if(!S.viewed){S.viewed=1;view('all')}
+ for(const id of ['EB-0','EB-1','EB-2']){const [la,lo]=ST[id],b={n:la+450/KY,s:la-450/KY,w:lo-450/KX,e:lo+450/KX};
+  Promise.all([mosaic(b,15,DEMU),bestMosaic(b,[zp,zp-1,zp-2])]).then(([d,i])=>{if(tok!==S.tok)return;S.patches.push({b,dem:toDEM(d),img:i});buildAll()})}
+}
+$('q').onchange=loadImagery;
+async function init(){
+ S.regDEM=toDEM(await mosaic(REG,13,DEMU));
+ await loadImagery();
+ try{const r=await fetch(TRACE_URL);if(r.ok){const p=parseTrace(await r.text());if(p){S.custom=p;buildAll()}}}catch(e){}
+ load();setInterval(load,REFRESH_MS);
+}
+init();
+// ---------- bucle ----------
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();
+addEventListener('mousemove',e=>{mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);const hit=ray.intersectObjects(S.vent)[0];
+ const tip=$('tip');if(hit){tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';tip.textContent=hit.object.userData.t}else tip.style.display='none'});
+let lastT=performance.now(),lodT=0;
+(function loop(now){requestAnimationFrame(loop);now=now||lastT;const dt=(now-lastT)/1000;lastT=now;
+ lodT+=dt;if(lodT>.7&&S.route1){lodT=0;const R=clamp(cam.position.distanceTo(ctl.target)*0.0012,.25,20);if(R/S.R>1.5||R/S.R<.67)buildPipes()}
+ const f=S.flow;if(f.curve){const len=f.curve.getLength();f.ph=(f.ph+dt*f.speed/Math.max(len,1))%1;f.dots.forEach((s,i)=>{s.position.copy(f.curve.getPointAt(((i/f.dots.length)+f.ph)%1));s.visible=f.speed>0})}
+ for(const d of S.detail){const v=cam.position.distanceTo(d.c)<d.r?'':'none';d.els.forEach(e=>e.style.display=v)}
+ ctl.update();rr.render(scene,cam);l2.render(scene,cam)})();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight)});
+</script></body></html>
