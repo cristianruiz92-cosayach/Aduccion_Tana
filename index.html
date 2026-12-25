@@ -10,6 +10,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1p
 .lbl{background:#fffe;border:1px solid #333;border-radius:4px;padding:1px 4px;font-size:11px;white-space:nowrap}
 .big{font-size:13px;font-weight:700;border-width:2px}
 #tip{position:absolute;background:#000c;color:#fff;padding:3px 6px;border-radius:4px;font-size:12px;display:none;pointer-events:none}
+.vl{font-size:10px;padding:0 3px;background:#fff9c4;border-color:#a68a00}
 .sw{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:middle;border:1px solid #555}
 #msg{color:#a60;margin:4px 0}
 small{color:#666}
@@ -17,22 +18,32 @@ small{color:#666}
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
 <div id="panel"><b>Aducción de agua de mar · SCM Bullmine</b>
-<div id="upd" style="margin:4px 0"></div><div id="msg">Cargando relieve y fotos satelitales…</div>
+<div id="tab" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);padding:7px 18px;border-radius:20px;font:700 14px system-ui;color:#fff;background:#2e7d32;box-shadow:0 2px 8px #0006;cursor:pointer;z-index:5" title="Clic para activar o detener la animación">● EN FUNCIONAMIENTO</div>
+<div id="upd" style="margin:4px 0"></div><label style="display:block;margin:4px 0"><input type="checkbox" id="ov" checked> Línea guía siempre visible (acero gris · HDPE negro)</label><div id="flst" style="margin:4px 0;padding:4px 6px;background:#e3f2fd;border-radius:6px"></div><div id="msg">Cargando relieve y fotos satelitales…</div>
 <div><button data-v="all">Ruta completa</button><button data-v="eb0">EB-0</button><button data-v="eb1">EB-1</button><button data-v="eb2">EB-2</button></div>
 <div style="margin:6px 0">Exageración del relieve: <input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">×1</span></div>
-<div style="margin:6px 0">Calidad de texturas: <select id="q"><option value="1">Estándar (19 m/px)</option><option value="2" selected>Alta (9,5 m/px)</option><option value="3">Máxima (4,8 m/px)</option></select><br><small>Cerca de cada estación: hasta 0,6 m/px</small></div>
+<div style="margin:6px 0">Calidad de texturas: <select id="q"><option value="0">Rápida (38 m/px)</option><option value="1" selected>Estándar (19 m/px)</option><option value="2">Alta (9,5 m/px)</option><option value="3">Máxima (4,8 m/px)</option></select><br><small>Cerca de cada estación: hasta 0,6 m/px</small></div>
 <div style="margin:6px 0">Trazado real (KML o CSV lat,lon): <input id="kml" type="file" accept=".kml,.csv,.txt,.json"></div>
+<div style="margin:6px 0;padding:6px;border:1px solid #c33;border-radius:6px"><b>Dibujar el trazado de la cañería</b><br>
+<button data-v="top">Vista cenital</button><button id="bdraw">✏️ Dibujar</button><button id="bundo">Deshacer</button><button id="bapply">Aplicar</button><button id="bcsv">Descargar CSV</button><button id="bclear">Restaurar trazado</button>
+<div id="dinfo" style="color:#c33"></div><textarea id="csvbox" readonly rows="5" style="display:none;width:100%;font-size:11px"></textarea><small>1) Vista cenital 2) Dibujar y haz clic sobre la cañería desde EB-1 hacia EB-2 (arrastrar mueve la cámara) 3) Aplicar. Se guarda en este navegador; descarga el CSV y súbelo como <code>trazado.csv</code> al repositorio.</small></div>
 <div id="route" style="margin:4px 0"></div>
 <div><span class="sw" style="background:#9ea3a8"></span>Tubería de acero 14" &nbsp; <span class="sw" style="background:#141414"></span>Tubería HDPE</div>
 <hr><table id="tbl"></table>
-<small>Relieve: AWS Terrain Tiles. Imágenes: Esri World Imagery (© Esri, Maxar, Earthstar Geographics). Trazado EB-1→EB-2 estimado según las cotas del plano de perfil, hasta cargar el KML.</small></div>
+<small>Relieve: AWS Terrain Tiles. Imágenes: Esri World Imagery (© Esri, Maxar, Earthstar Geographics). Trazado EB-1→EB-2 según el recorrido marcado en terreno (115 puntos); cotas según el plano de perfil.</small></div>
 <div id="tip"></div>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {CSS2DRenderer,CSS2DObject} from 'three/addons/renderers/CSS2DRenderer.js';
+import {Line2} from 'three/addons/lines/Line2.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
+import {LineGeometry} from 'three/addons/lines/LineGeometry.js';
 const CSV_URL='datos.csv', TRACE_URL='trazado.csv', REFRESH_MS=30000, MAX_MIN=15;
-const D={"perfil": [[0, 40.06], [100, 72.24], [200, 111.14], [300, 151.86], [400, 187.71], [500, 224.81], [600, 250.84], [700, 278.61], [800, 310.44], [900, 338.86], [1000, 364.67], [1100, 389.97], [1200, 411.89], [1300, 431.25], [1400, 444.35], [1500, 466.73], [1600, 486.05], [1700, 499.78], [1800, 513.18], [1900, 524.24], [2000, 535.26], [2100, 545.66], [2200, 553.75], [2300, 570.64], [2400, 572.91], [2500, 609.49], [2600, 649.23], [2700, 689.13], [2800, 717.22], [2900, 741.6], [3000, 765.08], [3100, 794.42], [3200, 824.28], [3300, 849.55], [3400, 874.56], [3500, 906.16], [3600, 930.98], [3700, 940.14], [3800, 947.73], [3900, 956.5], [4000, 964.3], [4100, 966.37], [4200, 967.35], [4300, 973.66], [4400, 977.2], [4500, 980.32], [4600, 984.51], [4700, 986.51], [4800, 988.7], [4900, 990.81], [5000, 991.27], [5100, 991.14], [5200, 992.04], [5300, 992.63], [5400, 989.25], [5500, 987.19], [5600, 984.32], [5700, 978.84], [5800, 975.96], [5900, 966.71], [6000, 964.85], [6100, 961.33], [6200, 959.38], [6300, 959.05], [6400, 959.56], [6500, 959.91], [6600, 961.39], [6700, 962.32], [6800, 964.78], [6900, 967.22], [7000, 968.88], [7248, 964.34], [8314, 955.18], [9404, 975.19], [10350, 1020.47], [11292, 1060.94], [11437, 1072.56], [11544, 1086.48], [11770, 1070.04], [12105, 1041.12], [12819, 987.52], [13554, 982.7], [14403, 988.43], [14845, 1029.3], [15827, 1032.9], [16666, 1050.33], [16830, 1058.22], [17505, 1037.19], [18150, 1056.79], [18965, 1085.15], [18975, 1085.3], [18986, 1085.42], [19655, 1032.5], [20154, 997.25], [20885, 1001.01], [21142, 1001.92], [21560, 1005.95], [22020, 1008.07], [22800, 1014.64], [23620, 1023.77], [24194, 1026.9], [26040, 1047.29], [27344, 1043.59], [27750, 1044.11], [27885, 1043.71], [28010, 1049.83], [28170, 1052.08], [28728, 1050.0]], "venteos": [[1, 675, 271.89], [2, 1330, 434.86], [3, 2325, 571.18], [4, 2766, 711.19], [9, 4972, 991.24], [10, 5231, 992.47], [11, 6315, 959.11], [12, 7248, 964.34], [13, 8314, 955.18], [14, 9404, 975.19], [15, 10350, 1020.47], [16, 11292, 1060.94], [17, 11437, 1072.56], [18, 11544, 1086.48], [19, 11770, 1070.04], [20, 12105, 1041.12], [21, 12819, 987.52], [22, 13554, 982.7], [23, 14403, 988.43], [24, 14845, 1029.3], [25, 15827, 1032.9], [26, 16666, 1050.33], [27, 16830, 1058.22], [28, 17505, 1037.19], [29, 18150, 1056.79], [30, 18965, 1085.15], [31, 18975, 1085.3], [32, 18986, 1085.42], [33, 19655, 1032.5], [34, 20154, 997.25], [35, 20885, 1001.01], [36, 21142, 1001.92], [37, 21560, 1005.95], [38, 22020, 1008.07], [39, 22800, 1014.64], [40, 23620, 1023.77], [41, 24194, 1026.9], [42, 26040, 1047.29], [43, 27344, 1043.59], [44, 27750, 1044.11], [45, 27885, 1043.71], [46, 28010, 1049.83], [47, 28170, 1052.08]]}, VENT=D.venteos, DESIGN_LEN=28728;
+const D={"perfil":[[0,40.058],[100,72.24],[200,111.14],[300,151.86],[400,187.71],[500,224.81],[600,250.84],[700,278.61],[800,310.44],[900,338.86],[1000,364.67],[1100,389.97],[1200,411.89],[1300,431.25],[1400,444.35],[1500,466.73],[1600,486.05],[1700,499.78],[1800,513.18],[1900,524.24],[2000,535.26],[2100,545.66],[2200,553.75],[2300,570.64],[2400,572.91],[2500,609.49],[2600,649.23],[2700,689.13],[2800,717.22],[2900,741.6],[3000,765.08],[3100,794.42],[3200,824.28],[3300,849.55],[3400,874.56],[3500,906.16],[3600,930.98],[3700,940.14],[3800,947.73],[3900,956.5],[4000,964.3],[4100,966.37],[4200,967.35],[4300,973.66],[4400,977.2],[4500,980.32],[4600,984.51],[4700,986.51],[4800,988.7],[4900,990.81],[5000,991.27],[5100,991.14],[5200,992.04],[5300,992.63],[5400,989.25],[5500,987.19],[5600,984.32],[5700,978.84],[5800,975.96],[5900,966.71],[6000,964.85],[6100,961.33],[6200,959.38],[6300,959.05],[6400,959.56],[6500,959.91],[6600,961.39],[6700,962.32],[6800,964.78],[6900,967.22],[7000,968.88],[7100,970.09],[7200,968.83],[7300,958.81],[7400,956.77],[7500,955.57],[7600,956.53],[7700,959.77],[7800,960.77],[7900,960.28],[8000,958.38],[8100,955.58],[8200,954.85],[8300,955.13],[8400,955.84],[8500,956.1],[8600,955.82],[8700,956.29],[8800,957.16],[8900,959.89],[9000,963.63],[9100,963.25],[9200,965.28],[9300,968.66],[9400,974.91],[9500,973.81],[9600,976.46],[9700,983.55],[9800,990.18],[9900,996.46],[10000,1003.26],[10100,1008.33],[10200,1012.81],[10300,1018.36],[10400,1022.46],[10500,1026.26],[10600,1029.02],[10700,1031.94],[10800,1036.05],[10900,1036.51],[11000,1039.47],[11100,1046.27],[11200,1053.29],[11300,1061.22],[11400,1070.06],[11500,1078.28],[11600,1087.9],[11700,1078.32],[11800,1067.5],[11900,1062.47],[12000,1053.5],[12100,1042.11],[12200,1025.58],[12300,1013.71],[12400,1002.46],[12500,995.85],[12600,991.8],[12700,989.03],[12800,987.51],[12900,977.56],[13000,973.43],[13100,971.47],[13200,976.44],[13300,974.04],[13400,976.15],[13500,978.35],[13600,981.12],[13700,979.14],[13800,980.65],[13900,981.0],[14000,982.31],[14100,980.77],[14200,982.49],[14300,983.46],[14400,988.12],[14500,996.4],[14600,1006.82],[14700,1012.98],[14800,1021.14],[14900,1032.03],[15000,1033.78],[15100,1034.57],[15200,1035.36],[15300,1033.26],[15400,1030.06],[15500,1031.5],[15600,1030.68],[15700,1031.73],[15800,1032.88],[15900,1025.88],[16000,1013.95],[16100,1010.12],[16200,1010.8],[16300,1020.34],[16400,1024.91],[16500,1031.12],[16600,1041.15],[16700,1047.36],[16800,1052.65],[16900,1051.24],[17000,1042.02],[17100,1037.2],[17200,1030.49],[17300,1035.6],[17400,1034.6],[17500,1037.16],[17600,1033.28],[17700,1032.5],[17800,1038.88],[17900,1041.21],[18000,1044.87],[18100,1054.02],[18200,1057.55],[18300,1057.06],[18400,1061.43],[18500,1066.22],[18600,1071.13],[18700,1074.77],[18800,1078.36],[18900,1083.25],[19000,1085.18],[19100,1079.76],[19200,1070.17],[19300,1058.46],[19400,1048.41],[19500,1041.0],[19600,1037.04],[19700,1027.89],[19800,1013.02],[19900,1000.93],[20000,994.63],[20100,997.75],[20200,993.6],[20300,989.2],[20400,990.82],[20500,995.11],[20600,995.86],[20700,998.11],[20800,1001.43],[20900,1000.52],[21000,997.18],[21100,1000.58],[21200,1001.09],[21300,999.09],[21400,1000.77],[21500,1003.14],[21600,1005.31],[21700,1005.35],[21800,1004.96],[21900,1006.22],[22000,1007.96],[22100,1005.81],[22200,1005.91],[22300,1004.83],[22400,1006.55],[22500,1008.92],[22600,1010.63],[22700,1015.45],[22800,1014.64],[22900,1009.31],[23000,1011.7],[23100,1013.25],[23200,1014.68],[23300,1016.87],[23400,1018.46],[23500,1021.03],[23600,1023.63],[23700,1020.12],[23800,1020.73],[23900,1021.91],[24000,1023.52],[24100,1025.91],[24200,1026.67],[24300,1021.05],[24400,1021.19],[24500,1023.65],[24600,1027.23],[24700,1028.56],[24800,1028.47],[24900,1031.42],[25000,1030.89],[25100,1030.32],[25200,1032.41],[25300,1032.39],[25400,1032.81],[25500,1033.57],[25600,1036.52],[25700,1039.4],[25800,1040.96],[25900,1042.93],[26000,1045.91],[26100,1044.84],[26200,1045.46],[26300,1045.52],[26400,1045.75],[26500,1047.73],[26600,1046.62],[26700,1043.35],[26800,1045.33],[26900,1045.89],[27000,1043.5],[27100,1036.04],[27200,1037.13],[27300,1041.61],[27400,1041.87],[27500,1044.28],[27600,1045.27],[27700,1042.36],[27800,1043.55],[27900,1044.82],[28000,1048.91],[28100,1049.12],[28200,1052.61],[28300,1052.76],[28400,1055.63],[28500,1058.91],[28600,1060.06],[28700,1060.87]],"venteos":[[1,675,271.89],[2,1330,434.86],[3,2325,571.18],[4,2766,711.19],[5,3781,946.3,1],[6,3874,954.2,1],[7,3955,960.8,1],[8,4041,965.2,1],[9,4972,991.24],[10,5231,992.47],[11,6315,959.11],[12,7248,964.34],[13,8314,955.18],[14,9404,975.19],[15,10350,1020.47],[16,11292,1060.94],[17,11437,1072.56],[18,11544,1086.48],[19,11770,1070.04],[20,12105,1041.12],[21,12819,987.52],[22,13554,982.7],[23,14403,988.43],[24,14845,1029.3],[25,15827,1032.9],[26,16666,1050.33],[27,16830,1058.22],[28,17505,1037.19],[29,18150,1056.79],[30,18965,1085.15],[31,18975,1085.3],[32,18986,1085.42],[33,19655,1032.5],[34,20154,997.25],[35,20885,1001.01],[36,21142,1001.92],[37,21560,1005.95],[38,22020,1008.07],[39,22800,1014.64],[40,23620,1023.77],[41,24194,1026.9],[42,26040,1047.29],[43,27344,1043.59],[44,27750,1044.11],[45,27885,1043.71],[46,28010,1049.83],[47,28170,1052.08]]}, VENT=D.venteos, DESIGN_LEN=28728;
+const DEFAULT_TRACE=[[-19.52758,-70.20134],[-19.527671,-70.201434],[-19.527984,-70.201476],[-19.52841,-70.20113],[-19.528703,-70.201067],[-19.530083,-70.201427],[-19.531449,-70.201391],[-19.532642,-70.201453],[-19.534236,-70.201816],[-19.535427,-70.201952],[-19.536633,-70.202181],[-19.537255,-70.202123],[-19.537727,-70.201988],[-19.538068,-70.201766],[-19.538361,-70.201422],[-19.538802,-70.201383],[-19.539135,-70.201255],[-19.539509,-70.201216],[-19.539732,-70.201068],[-19.539818,-70.200597],[-19.539794,-70.200039],[-19.539653,-70.199428],[-19.539248,-70.198395],[-19.539076,-70.197223],[-19.538952,-70.196281],[-19.538884,-70.195288],[-19.538743,-70.194511],[-19.538459,-70.193292],[-19.538243,-70.191964],[-19.53777,-70.190512],[-19.53769,-70.18944],[-19.537373,-70.188153],[-19.536955,-70.18752],[-19.536252,-70.187178],[-19.535459,-70.18684],[-19.534142,-70.186004],[-19.533051,-70.185026],[-19.532244,-70.184054],[-19.531636,-70.183232],[-19.530999,-70.182634],[-19.530302,-70.182107],[-19.530063,-70.181821],[-19.529975,-70.181513],[-19.529909,-70.181185],[-19.529972,-70.180883],[-19.530093,-70.180467],[-19.530153,-70.180026],[-19.5302,-70.179428],[-19.530251,-70.178821],[-19.530029,-70.178259],[-19.529565,-70.177623],[-19.528693,-70.176726],[-19.52695,-70.174734],[-19.524996,-70.172689],[-19.523321,-70.171448],[-19.521756,-70.16928],[-19.520128,-70.167894],[-19.5183,-70.165392],[-19.517826,-70.162339],[-19.518327,-70.158566],[-19.518384,-70.155114],[-19.51701,-70.151531],[-19.514999,-70.147074],[-19.511831,-70.142117],[-19.508405,-70.138783],[-19.504452,-70.134029],[-19.501196,-70.129302],[-19.49721,-70.124102],[-19.492862,-70.120866],[-19.489732,-70.119592],[-19.481803,-70.118584],[-19.479922,-70.116524],[-19.478528,-70.115626],[-19.477943,-70.114451],[-19.477659,-70.113646],[-19.477767,-70.112633],[-19.478385,-70.111623],[-19.479276,-70.110161],[-19.479267,-70.107076],[-19.47953,-70.102932],[-19.480081,-70.098175],[-19.480685,-70.094735],[-19.482825,-70.090215],[-19.485334,-70.084643],[-19.488717,-70.080429],[-19.490019,-70.078628],[-19.489924,-70.076403],[-19.489575,-70.07435],[-19.487957,-70.071354],[-19.485718,-70.067252],[-19.482024,-70.062241],[-19.481315,-70.059852],[-19.481514,-70.054415],[-19.481213,-70.0458],[-19.475571,-70.036051],[-19.46849,-70.02748],[-19.465406,-70.020689],[-19.465491,-70.018975],[-19.465784,-70.017317],[-19.46599,-70.012934],[-19.465014,-70.008691],[-19.464395,-70.005701],[-19.462862,-70.001329],[-19.46105,-69.998127],[-19.46004,-69.996116],[-19.457987,-69.994964],[-19.456914,-69.993943],[-19.456414,-69.992381],[-19.456574,-69.989828],[-19.456549,-69.987604],[-19.456069,-69.985499],[-19.455167,-69.983675],[-19.454584,-69.981949],[-19.45331,-69.980235],[-19.45217,-69.97929],[-19.451334,-69.978846],[-19.450597,-69.978689],[-19.450073,-69.978576],[-19.450065,-69.978757]];
+const TRACE0=[[-19.525887,-70.205263],[-19.525778,-70.205035],[-19.525758,-70.204751],[-19.525789,-70.204503],[-19.52587,-70.2042],[-19.526075,-70.203733],[-19.526226,-70.203367],[-19.526514,-70.202734],[-19.526645,-70.202422],[-19.526747,-70.202065],[-19.52674,-70.201899],[-19.526851,-70.201729],[-19.527034,-70.201673],[-19.527312,-70.201398]];
+const TRACE2=[[-19.450065,-69.978757],[-19.449874,-69.978755],[-19.448998,-69.977112],[-19.447719,-69.975283],[-19.447076,-69.974344],[-19.446641,-69.973261],[-19.446571,-69.97251],[-19.446543,-69.970938],[-19.446538,-69.968797],[-19.446848,-69.966446],[-19.446988,-69.965599]];
 const LAT0=-19.527580, LON0=-70.201340;
 const KX=111320*Math.cos(LAT0*Math.PI/180), KY=110700;
 const toXZ=(lat,lon)=>[(lon-LON0)*KX,-(lat-LAT0)*KY];
@@ -62,7 +73,7 @@ function elevFrom(dem,lat,lon){if(!dem)return null;const [px,py]=wpx(lat,lon,dem
 // ---------- escena ----------
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xbfd8ea);scene.fog=new THREE.Fog(0xcfe0ec,25000,110000);
 const cam=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,1,250000);
-const rr=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});rr.setPixelRatio(Math.min(devicePixelRatio,2));rr.setSize(innerWidth,innerHeight);rr.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(rr.domElement);
+const rr=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});rr.setPixelRatio(Math.min(devicePixelRatio,1.5));rr.setSize(innerWidth,innerHeight);rr.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(rr.domElement);
 const l2=new CSS2DRenderer();l2.setSize(innerWidth,innerHeight);l2.domElement.style.cssText='position:absolute;top:0;pointer-events:none';document.body.appendChild(l2.domElement);
 const ctl=new OrbitControls(cam,rr.domElement);ctl.maxPolarAngle=Math.PI*0.495;ctl.maxDistance=90000;
 scene.add(new THREE.HemisphereLight(0xffffff,0x9a8a70,1.0));
@@ -71,7 +82,8 @@ const terrG=new THREE.Group(),pipeG=new THREE.Group(),stG=new THREE.Group();scen
 const labS=[],labP=[];
 function lbl(txt,parent,y,cls,list){const d=document.createElement('div');d.className='lbl '+(cls||'');d.textContent=txt;const o=new CSS2DObject(d);o.position.set(0,y,0);parent.add(o);list.push(d);return d}
 function clearG(g,list){for(const c of [...g.children]){c.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});g.remove(c)}list.forEach(e=>e.remove());list.length=0}
-const S={regDEM:null,chunks:[],tok:0,patches:[],route0:null,route1:null,custom:null,L1:DESIGN_LEN,flow:{speed:0,ph:0,curve:null,dots:[]},R:2,objs:{},beacons:{},detail:[],vent:[]};
+let dirty=true,lastMove=0;
+const S={lineMats:[],ovG:null,running:true,q:{A:120,B:120,E:0},pipeMats:[],dots:null,flows:[],dotsDirty:true,tk:[],tk2:null,regDEM:null,chunks:[],tok:0,patches:[],route0:null,route1:null,custom:null,L1:DESIGN_LEN,flow:{speed:0,ph:0,curve:null,dots:[]},R:2,objs:{},beacons:{},detail:[],vent:[]};
 function gE(x,z){const [lat,lon]=toLL(x,z);for(const p of S.patches){const b=p.b;if(p.dem&&lat<=b.n&&lat>=b.s&&lon>=b.w&&lon<=b.e)return elevFrom(p.dem,lat,lon)}
  return elevFrom(S.regDEM,lat,lon)??0}
 // ---------- terreno ----------
@@ -84,8 +96,8 @@ function terrain(b,step,dem,img,lift,patch){
  const idx=new Uint32Array(nx*nz*6);let t=0;
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,bb=a+1,c=a+nx+1,d=c+1;idx[t++]=a;idx[t++]=c;idx[t++]=bb;idx[t++]=bb;idx[t++]=c;idx[t++]=d}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
- let mat;if(img&&img.ok){const tx=new THREE.CanvasTexture(img.c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=rr.capabilities.getMaxAnisotropy();mat=new THREE.MeshStandardMaterial({map:tx,roughness:1,metalness:0})}
- else mat=new THREE.MeshStandardMaterial({color:0xb99d72,roughness:1,flatShading:true});
+ let mat;if(img&&img.ok){const tx=new THREE.CanvasTexture(img.c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=Math.min(4,rr.capabilities.getMaxAnisotropy());mat=new THREE.MeshLambertMaterial({map:tx})}
+ else mat=new THREE.MeshLambertMaterial({color:0xb99d72,flatShading:true});
  if(patch){mat.polygonOffset=true;mat.polygonOffsetFactor=-2;mat.polygonOffsetUnits=-2}
  return new THREE.Mesh(g,mat);
 }
@@ -111,30 +123,37 @@ function fitRoute(r){
  pts.forEach((p,i)=>{if(i>0)L+=Math.hypot(np[i].x-np[i-1].x,np[i].z-np[i-1].z);p.x=np[i].x;p.z=np[i].z;p.s=L});r.L=L}
 function makeRoutes(){
  const e0=toXZ(...ST['EB-0']),e1=toXZ(...ST['EB-1']),e2=toXZ(...ST['EB-2']);
- const bend=[e0[0]+62,e0[1]-18],p2=[e0[0]+390,e0[1]+167];
- S.route0=sample([e0,bend,p2,e1],20);
+ const tankXZ=(px,py)=>{const dx=px*.1-116.5,dz=-(1066-py)*.1+66;return [e1[0]-dz,e1[1]+dx]};
+ S.tk=[['100-TK-101',925,468],['100-TK-102',928,383],['100-TK-103',928,293]].map(([id,px,py])=>{const [x,z]=tankXZ(px,py);return {id,x,z}});
+ S.route0=sample(TRACE0.map(q=>toXZ(q[0],q[1])),20);
  const poly1=S.custom?S.custom.map(p=>toXZ(p[0],p[1])):[e1,e2];
- S.route1=sample(poly1,40);if(!S.custom)fitRoute(S.route1);S.L1=S.route1.L;
- S.route0.pts.forEach(p=>p.h=gE(p.x,p.z));S.route1.pts.forEach(p=>p.h=elevAt(p.s/S.L1*DESIGN_LEN));
- $('route').innerHTML=`Largo del trazado EB-1→EB-2: <b>${(S.L1/1000).toFixed(2)} km</b> (diseño 28,73 km)${S.custom?' · KML cargado':' · trazado estimado, ajustado a las cotas del perfil'}`;
+ S.route1=sample(poly1,60);if(!S.custom)fitRoute(S.route1);S.L1=S.route1.L;
+ S.route0.pts.forEach(p=>p.h=gE(p.x,p.z));S.route1.pts.forEach(p=>p.h=elevAt(p.s));
+ S.route3=sample([[-19.527856,-70.2014],[-19.527819,-70.201689]].map(q=>toXZ(q[0],q[1])),8);S.route3.pts.forEach(p=>p.h=gE(p.x,p.z));
+ S.route2=sample(TRACE2.map(q=>toXZ(q[0],q[1])),40);S.route2.pts.forEach(p=>p.h=gE(p.x,p.z));
+ $('route').innerHTML=`Largo del trazado EB-1→EB-2: <b>${(S.L1/1000).toFixed(2)} km</b> (diseño 28,73 km; venteos y cambios de tubería a su km exacto medido sobre el trazado)${S.custom?' · trazado real cargado':' · trazado estimado, ajustado a las cotas del perfil'}`;
 }
 const BLACK=()=>new THREE.MeshStandardMaterial({color:0x141414,roughness:.55,metalness:.05});
 const STEEL=()=>new THREE.MeshStandardMaterial({color:0x9ea3a8,roughness:.35,metalness:.35});
-function tube(pts,R,mat){const c=new THREE.CatmullRomCurve3(pts,false,'centripetal');return new THREE.Mesh(new THREE.TubeGeometry(c,Math.max(8,pts.length*2),R,8),mat)}
+function tube(pts,R,mat){const c=new THREE.CatmullRomCurve3(pts,false,'centripetal');return new THREE.Mesh(new THREE.TubeGeometry(c,Math.max(8,pts.length),R,8),mat)}
 function buildPipes(){
- clearG(pipeG,labP);S.vent=[];
- const dist=cam.position.distanceTo(ctl.target);const R=clamp(dist*0.0012,.25,20);S.R=R;
+ clearG(pipeG,labP);S.vent=[];S.vlab=[];S.pipeMats=[];const mk=t=>{const m=t==='s'?STEEL():BLACK();S.pipeMats.push(m);return m};
+ const dist=cam.position.distanceTo(ctl.target);const R=clamp(dist*0.0012,.12,20);S.R=R;
  const V=(p,dy)=>new THREE.Vector3(p.x,p.h*EXAG+R+(dy||0),p.z);
  // EB-0 -> EB-1 (HDPE 560)
- pipeG.add(tube(S.route0.pts.map(p=>V(p)),R*1.2,BLACK()));
+ const mainA=S.route0.pts.map(p=>V(p)),lastA=S.route0.pts[S.route0.pts.length-1],mA=mainA[mainA.length-1];
+ pipeG.add(tube(mainA,R*1.2,mk('h')));
+ const brs=S.tk.map(t=>{const ze=t.z-3.9,zm=lastA.z+(ze-lastA.z)*.5,yb=gE(t.x,zm)*EXAG+R*1.2,yt=gE(t.x,t.z)*EXAG+.4+2;
+  return [new THREE.Vector3(t.x,yb,zm),new THREE.Vector3(t.x,yt,ze)]});
+ brs.forEach(b=>pipeG.add(tube([mA,...b],R*.9,mk('h'))));
  // toma submarina 200 m al oeste de EB-0
  const e0=toXZ(...ST['EB-0']),ip=[];for(let i=0;i<=20;i++){const x=e0[0]-i*10,z=e0[1],h=Math.max(gE(x,z),-6);ip.push(new THREE.Vector3(x,h*EXAG+R*.8,z))}
- pipeG.add(tube(ip,R*1.2,BLACK()));const tm=new THREE.Mesh(new THREE.BoxGeometry(R*5,R*3,R*5),new THREE.MeshStandardMaterial({color:0x555555}));tm.position.copy(ip[ip.length-1]);pipeG.add(tm);lbl('Toma submarina (200 m)',tm,R*3,'',labP);
+ pipeG.add(tube(ip,R*1.2,mk('h')));const tm=new THREE.Mesh(new THREE.BoxGeometry(R*5,R*3,R*5),new THREE.MeshStandardMaterial({color:0x555555}));tm.position.copy(ip[ip.length-1]);pipeG.add(tm);lbl('Toma submarina (200 m)',tm,R*3,'',labP);
  // EB-1 -> EB-2
  const pts=S.route1.pts;let seg=[],type=null;
- const mOf=p=>p.s/S.L1*DESIGN_LEN, tOf=m=>m<5377?'s':'h';
- for(const p of pts){const t=tOf(mOf(p));if(type&&t!==type&&seg.length>1){seg.push(V(p));pipeG.add(tube(seg,R,type==='s'?STEEL():BLACK()));seg=[]}type=t;seg.push(V(p))}
- if(seg.length>1)pipeG.add(tube(seg,R,type==='s'?STEEL():BLACK()));
+ const mOf=p=>p.s, tOf=m=>m<5377?'s':'h';
+ for(const p of pts){const t=tOf(mOf(p));if(type&&t!==type&&seg.length>1){seg.push(V(p));pipeG.add(tube(seg,R,mk(type)));seg=[]}type=t;seg.push(V(p))}
+ if(seg.length>1)pipeG.add(tube(seg,R,mk(type)));
  // collares de cambio de clase
  const marks=[[5377,'km 5+377 · acero → HDPE PN20'],[10400,'km 10+400 · PN20 → PN16'],[14487,'km 14+487 · PN16 → PN10'],[26490,'km 26+490 · atravieso eléctrico PN16'],[26936,'km 26+936 · PN10']];
  for(const [m,t] of marks){let b=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.abs(mOf(p)-m);if(d<bd){bd=d;b=i}});
@@ -144,24 +163,60 @@ function buildPipes(){
   col.position.copy(V(p));col.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tg);pipeG.add(col);
   const o=new THREE.Object3D();o.position.copy(V(p,R*8));pipeG.add(o);lbl(t,o,0,'',labP)}
  // venteos
- for(const v of VENT){const s=v[1]/DESIGN_LEN*S.L1;let b=0;while(b<pts.length-1&&pts[b].s<s)b++;const p=pts[b];
+ for(const v of VENT){const s=v[1];let b=0;while(b<pts.length-1&&pts[b].s<s)b++;const q0=pts[Math.max(b-1,0)],tt=b>0?clamp((s-q0.s)/Math.max(1e-6,pts[b].s-q0.s),0,1):0,p={x:q0.x+(pts[b].x-q0.x)*tt,z:q0.z+(pts[b].z-q0.z)*tt,h:q0.h+(pts[b].h-q0.h)*tt};
   const m=new THREE.Mesh(new THREE.CylinderGeometry(R*.45,R*.45,R*6,8),STEEL());m.position.set(p.x,p.h*EXAG+R*3.5,p.z);
   const hd=new THREE.Mesh(new THREE.SphereGeometry(R*.9,10,10),new THREE.MeshStandardMaterial({color:0xf1c40f}));hd.position.set(0,R*3.4,0);m.add(hd);
-  hd.userData.t=`Venteo ${String(v[0]).padStart(2,'0')} · km ${Math.floor(v[1]/1000)}+${String(v[1]%1000).padStart(3,'0')} · cota diseño ${v[2]} m`;pipeG.add(m);S.vent.push(hd)}
- // curva de flujo
- const all=[...S.route0.pts.map(p=>V(p)),...pts.map(p=>V(p))];
- const curve=new THREE.CatmullRomCurve3(all);curve.arcLengthDivisions=4000;S.flow.curve=curve;
- for(const d of S.flow.dots){d.geometry.dispose();scene.remove(d)}S.flow.dots=[];
- const gg=new THREE.SphereGeometry(R*1.5,8,8),mm=new THREE.MeshBasicMaterial({color:0x4fc3f7});
- for(let i=0;i<220;i++){const d=new THREE.Mesh(gg,mm);d.visible=false;scene.add(d);S.flow.dots.push(d)}
+  const kmTxt=Math.floor(v[1]/1000)+'+'+String(v[1]%1000).padStart(3,'0'),nTxt=String(v[0]).padStart(2,'0');
+  S.vlab.push({el:lbl('V-'+nTxt+' · km '+kmTxt,m,R*9,'vl',labP),pos:m.position.clone(),n:v[0]});
+  hd.userData.t=`Venteo ${String(v[0]).padStart(2,'0')} · km ${Math.floor(v[1]/1000)}+${String(v[1]%1000).padStart(3,'0')} · cota ${v[2]} m${v[3]?' (km estimado desde coordenadas)':' (diseño)'}`;pipeG.add(m);S.vent.push(hd)}
+ const ptsC=S.route2.pts.map(p=>V(p));pipeG.add(tube(ptsC,R,mk('s')));
+ const ptsR=S.route3.pts.map(p=>V(p));pipeG.add(tube(ptsR,R*.8,mk('s')));
+ const vv=new THREE.Mesh(new THREE.CylinderGeometry(R*1.6,R*1.6,R*3,16),new THREE.MeshStandardMaterial({color:0xd32f2f}));vv.position.copy(ptsR[Math.min(1,ptsR.length-1)]);vv.rotation.z=Math.PI/2;pipeG.add(vv);lbl('Válvula presión máxima → piscina',vv,R*6,'',labP);
+ // conexión EB-1 -> TK-1 de EB-2
+ const lastV=V(pts[pts.length-1]),T2=S.tk2,endB=new THREE.Vector3(T2.x,T2.y,T2.z);if(lastV.distanceTo(endB)<1)endB.y=lastV.y+1;const midB=lastV.clone().lerp(endB,.5);
+ pipeG.add(tube([lastV,midB,endB],R,mk('h')));
+ // flujos de agua: A = EB-0 -> TK-101/102/103 de EB-1, B = EB-1 -> TK-1 de EB-2, C = succión desde el mar
+ const cc=a=>{const c=new THREE.CatmullRomCurve3(a,false,'centripetal');c.arcLengthDivisions=800;return c};
+ const fl=[{key:'A',qk:'A',curves:brs.map(b=>cc([...mainA,...b])),n:34},
+  {key:'B',qk:'B',curves:[cc([...pts.map(p=>V(p)),midB,endB])],n:130},
+  {key:'C',qk:'A',curves:[cc([...ip].reverse().map(v=>v.clone()))],n:10},
+  {key:'D',qk:'B',curves:[cc(ptsC)],n:50},
+  {key:'E',qk:'E',curves:[cc(ptsR)],n:6}];
+ let total=0;for(const f of fl){f.lens=f.curves.map(c=>c.getLength());f.Lmax=Math.max(...f.lens);f.sp=f.Lmax/f.n;const o=S.flows.find(x=>x.key===f.key);f.off=o?o.off:0;f.start=total;total+=f.curves.length*f.n}
+ if(S.dots){scene.remove(S.dots);S.dots.geometry.dispose();S.dots.material.dispose();S.dots.dispose()}
+ S.dots=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,8),new THREE.MeshBasicMaterial({color:0x29b6f6,depthTest:false,transparent:true}),total);S.dots.renderOrder=6;S.dots.frustumCulled=false;scene.add(S.dots);
+ S.flows=fl;S.dotR=R*1.4;setTint();S.dotsDirty=true;
+ // línea guía siempre visible, de ancho constante en pantalla y sobrepuesta al terreno
+ const og=new THREE.Group();S.lineMats=[];
+ const ov=(arr,steel)=>{const a=[];arr.forEach(v=>a.push(v.x,v.y,v.z));
+  for(const [col,w,op,ro] of [[steel?0x2b2b2b:0xf2f2f2,6,.6,4],[steel?0xaeb3b8:0x111111,3,1,5]]){const g=new LineGeometry();g.setPositions(a);
+   const m=new LineMaterial({color:col,linewidth:w,transparent:true,opacity:op,depthTest:false});m.resolution.set(innerWidth,innerHeight);S.lineMats.push(m);
+   const l=new Line2(g,m);l.renderOrder=ro;l.frustumCulled=false;og.add(l)}};
+ const k5=Math.max(1,pts.findIndex(p=>p.s>=5377));
+ ov(mainA);brs.forEach(b=>ov([mA,...b]));ov(ip);
+ ov(pts.slice(0,k5+1).map(p=>V(p)),true);ov([...pts.slice(k5).map(p=>V(p)),midB,endB]);ov(ptsC,true);ov(ptsR,true);
+ og.visible=$('ov').checked;S.ovG=og;pipeG.add(og);
 }
+const dmy=new THREE.Object3D(),tmpv=new THREE.Vector3();
+function updateDots(dt){if(!S.dots)return;let k=0;
+ for(const f of S.flows){const q=S.q[f.qk],ref=S.q.A>0?S.q.A:S.q.B,spd=(S.running&&q>0)?ref/75*60:0;f.off=(f.off+dt*spd)%Math.max(f.Lmax,1);
+  f.curves.forEach((c,ci)=>{for(let i=0;i<f.n;i++){const d=(i*f.sp+f.off)%f.Lmax;
+   if(spd>0&&d<f.lens[ci]){c.getPointAt(d/f.lens[ci],tmpv);dmy.position.copy(tmpv);dmy.scale.setScalar(S.dotR)}else{dmy.position.set(0,-1e5,0);dmy.scale.setScalar(.001)}
+   dmy.updateMatrix();S.dots.setMatrixAt(k++,dmy.matrix)}})}
+ S.dots.instanceMatrix.needsUpdate=true}
+function setTint(){for(const m of S.pipeMats){m.emissive.setHex(0x000000);m.emissiveIntensity=0}}
+function updTab(){const any=S.running&&(S.q.A>0||S.q.B>0),t=$('tab');
+ t.textContent=S.running?(any?'● EN FUNCIONAMIENTO':'● ACTIVO · SIN FLUJO'):'■ DETENIDO (clic para activar)';
+ t.style.background=S.running?(any?'#2e7d32':'#b26a00'):'#616161';
+ $('flst').innerHTML=`EB-0 → EB-1 (TK-101/102/103): <b>${S.q.A} L/s</b> ${S.running&&S.q.A>0?'▶':'■'}<br>EB-1 → EB-2 (TK-1 de EB-2): <b>${S.q.B} L/s</b> ${S.running&&S.q.B>0?'▶':'■'}`;S.dotsDirty=true;dirty=true}
 // ---------- estaciones ----------
 function beacon(id,name,x,z,y,col){const b=new THREE.Mesh(new THREE.CylinderGeometry(4,4,220,10),new THREE.MeshStandardMaterial({color:col}));b.position.set(x,y+110,z);stG.add(b);S.beacons[id]=b;lbl(name,b,125,'big',labS)}
 function buildStations(){
  clearG(stG,labS);S.objs={};S.beacons={};S.detail=[];
  // EB-1: patio (metros, orientado con el norte arriba como en la foto aérea)
  const [x1,z1]=toXZ(...ST['EB-1']);const y1=gE(x1,z1)*EXAG;
- const Y=new THREE.Group();Y.position.set(x1-116.5,y1+.4,z1+66);stG.add(Y);
+ const PV=new THREE.Group();PV.position.set(x1,y1+.4,z1);PV.rotation.y=-Math.PI/2;stG.add(PV);
+ const Y=new THREE.Group();Y.position.set(-116.5,0,66);PV.add(Y);
  const Pm=(px,py)=>[px*.1,-(1066-py)*.1],M=(c,o)=>new THREE.MeshStandardMaterial({color:c,roughness:.8,...(o||{})});
  const els=[];const dl=(t,o,dy)=>{els.push(lbl(t,o,dy,'',labS))};
  function bx(id,px,py,w,d,h,c,o,z0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,o));const [x,z]=Pm(px,py);m.position.set(x+w/2,(z0||0)+h/2,z-d/2);Y.add(m);if(id)S.objs[id]=m;return m}
@@ -181,29 +236,42 @@ function buildStations(){
  const [x0,z0]=toXZ(...ST['EB-0']);const y0=gE(x0,z0)*EXAG;
  const E0=new THREE.Group();E0.position.set(x0,y0,z0);stG.add(E0);
  const bl=new THREE.Mesh(new THREE.BoxGeometry(18,4,9),M(0xe6d5a8));bl.position.set(0,2,0);E0.add(bl);
- for(let i=0;i<3;i++){const t=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,3,20),M(0x2e8b57));t.position.set(-6+i*4,1.5,8);E0.add(t);S.objs['000-TK-00'+(i+1)]=t}
+ const tk0=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,4.2,24),M(0x151515));tk0.position.set(0,2.1,-9);tk0.userData.fixed=1;E0.add(tk0);S.objs['000-TK-001']=tk0;
  for(let i=0;i<5;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.2),M(0x1f4e9c));p.position.set(-6+i*3,4.6,0);E0.add(p);S.objs['000-PP-00'+(i+1)]=p}
- S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[lbl('EB-0: 5 bombas · 2 filtros AMIAD · 3 estanques',bl,6,'',labS)]});
+ S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[lbl('EB-0: 5 bombas · 2 filtros AMIAD · TK 30 m³',bl,6,'',labS)]});
  beacon('EB-0','EB-0 Bocatoma',x0,z0,y0,0x00897b);
  // EB-2
  const [x2,z2]=toXZ(...ST['EB-2']);const y2=gE(x2,z2)*EXAG;
- const e2=new THREE.Mesh(new THREE.BoxGeometry(24,5,14),M(0xe6d5a8));e2.position.set(x2,y2+2.5,z2);stG.add(e2);
+ const e2=new THREE.Mesh(new THREE.BoxGeometry(24,5,14),M(0xe6d5a8));e2.position.set(x2-30,y2+2.5,z2+14);stG.add(e2);
+ const tk2=new THREE.Mesh(new THREE.CylinderGeometry(5,5,6,28),M(0x2e8b57));tk2.position.set(x2-5,y2+3,z2);stG.add(tk2);S.objs['EB2-TK-1']=tk2;
+ const PL=[[-19.449842,-69.979172],[-19.44981,-69.978973],[-19.449559,-69.979011],[-19.449591,-69.979207]].map(q=>toXZ(q[0],q[1]));
+ const shp=new THREE.Shape(PL.map(q=>new THREE.Vector2(q[0],-q[1])));const pg=new THREE.ExtrudeGeometry(shp,{depth:.5,bevelEnabled:false});pg.rotateX(-Math.PI/2);
+ const cx=PL.reduce((s,q)=>s+q[0],0)/4,cz=PL.reduce((s,q)=>s+q[1],0)/4,pm=new THREE.Mesh(pg,M(0x6aa5c8,{transparent:true,opacity:.85}));
+ pm.position.y=Math.max(...PL.map(q=>gE(q[0],q[1])))*EXAG+.3;stG.add(pm);S.objs['EB2-PS-1']=pm;
+ const pdo=new THREE.Object3D();pdo.position.set(cx,pm.position.y,cz);stG.add(pdo);const plb=lbl('Piscina EB-2',pdo,6,'',labS);
+ S.tk2={x:x2,y:y2+3,z:z2};lbl('TK-1 EB-2',tk2,6,'',labS);
  S.detail.push({c:new THREE.Vector3(x2,y2,z2),r:600,els:[lbl('EB-2 · hacia planta TANA',e2,8,'',labS)]});
  beacon('EB-2','EB-2',x2,z2,y2,0xc0392b);
+ const mz=S.route2.pts[S.route2.pts.length-1];beacon('MINA','Mina TANA',mz.x,mz.z,gE(mz.x,mz.z)*EXAG,0x6d4c41);
 }
+function freeMesh(o){if(o.mesh){o.mesh.geometry.dispose();o.mesh.material.map&&o.mesh.material.map.dispose();o.mesh.material.dispose();o.mesh=null}}
+function cachedTerrain(o,step,dem,lift,patch){const key=EXAG+'|'+step+'|'+!!(o.img&&o.img.ok);if(!o.mesh||o.key!==key){freeMesh(o);o.mesh=terrain(o.b,step,dem,o.img,lift,patch);o.key=key}return o.mesh}
 function buildAll(){
- clearG(terrG,[]);
- for(const c of S.chunks)terrG.add(terrain(c.b,50,S.regDEM,c.img,0,false));
- for(const p of S.patches)if(p.dem&&p.img&&p.img.ok)terrG.add(terrain(p.b,4,p.dem,p.img,.3,true));
- makeRoutes();buildStations();buildPipes();
+ while(terrG.children.length)terrG.remove(terrG.children[0]);
+ const st=STEP[+$('q').value]||80;
+ for(const c of S.chunks)terrG.add(cachedTerrain(c,st,S.regDEM,0,false));
+ for(const p of S.patches)if(p.dem&&p.img&&p.img.ok)terrG.add(cachedTerrain(p,8,p.dem,.3,true));
+ makeRoutes();buildStations();buildPipes();dirty=true;
 }
+let bT=null;function scheduleBuild(){clearTimeout(bT);bT=setTimeout(buildAll,350)}
 // ---------- vistas ----------
 function view(k){const e1=stationVec('EB-1'),e2=stationVec('EB-2'),e0=stationVec('EB-0');
+ if(k==='top'){const c=e1.clone().add(e2).multiplyScalar(.5);cam.position.set(c.x,34000,c.z+1);ctl.target.set(c.x,0,c.z)}
  if(k==='all'){const c=e1.clone().add(e2).multiplyScalar(.5);cam.position.set(c.x-4000,9000,c.z+17000);ctl.target.set(c.x,300,c.z)}
  if(k==='eb0'){cam.position.set(e0.x+260,e0.y+110,e0.z+300);ctl.target.set(e0.x-20,e0.y,e0.z)}
  if(k==='eb1'){cam.position.set(e1.x-110,e1.y+95,e1.z+175);ctl.target.set(e1.x,e1.y,e1.z)}
  if(k==='eb2'){cam.position.set(e2.x-260,e2.y+150,e2.z+330);ctl.target.set(e2.x,e2.y,e2.z)}
- ctl.update()}
+ ctl.update();dirty=true}
 function stationVec(id){const [x,z]=toXZ(...ST[id]);return new THREE.Vector3(x,gE(x,z)*EXAG,z)}
 document.querySelectorAll('button[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
 let exT;$('ex').oninput=()=>{EXAG=+$('ex').value;$('exv').textContent='×'+EXAG;clearTimeout(exT);exT=setTimeout(()=>{buildAll();load()},250)};
@@ -215,54 +283,90 @@ function parseTrace(t){const pts=[];const blk=t.match(/<coordinates>[\s\S]*?<\/c
  if(d(pts[0],ST['EB-2'])<d(pts[0],ST['EB-1']))pts.reverse();return pts}
 function setTrace(t){const p=parseTrace(t);if(!p){$('msg').textContent='No pude leer coordenadas del archivo.';return}S.custom=p;buildAll();load()}
 $('kml').onchange=async e=>{const f=e.target.files[0];if(f)setTrace(await f.text())};
+// ---------- editor de trazado ----------
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();
+const draw={on:false,pts:[]},drawG=new THREE.Group();scene.add(drawG);
+function drawRefresh(){dirty=true;while(drawG.children.length)drawG.remove(drawG.children[0]);
+ const ps=draw.pts.map(p=>new THREE.Vector3(p.x,p.y+.5,p.z));
+ ps.forEach(v=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,8,8),new THREE.MeshBasicMaterial({color:0xff0000,depthTest:false}));m.userData.mk=1;m.renderOrder=9;m.position.copy(v);m.scale.setScalar(Math.max(.05,cam.position.distanceTo(v)*.002));drawG.add(m)});
+ if(ps.length>1){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(ps),new THREE.LineBasicMaterial({color:0xff0000,depthTest:false}));l.renderOrder=9;drawG.add(l)}
+ $('dinfo').textContent=(draw.on?'Modo dibujo activo · ':'')+draw.pts.length+' puntos'}
+let dn=null;
+rr.domElement.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY]});
+rr.domElement.addEventListener('pointerup',e=>{if(!draw.on||!dn||e.button!==0)return;if(Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>5)return;
+ mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);const hit=ray.intersectObjects(terrG.children)[0];
+ if(hit){draw.pts.push({x:hit.point.x,y:hit.point.y,z:hit.point.z});drawRefresh()}});
+$('bdraw').onclick=()=>{draw.on=!draw.on;$('bdraw').textContent=draw.on?'✏️ Terminar dibujo':'✏️ Dibujar';rr.domElement.style.cursor=draw.on?'crosshair':'';drawRefresh()};
+$('bundo').onclick=()=>{draw.pts.pop();drawRefresh()};
+$('bclear').onclick=()=>{draw.pts=[];S.custom=DEFAULT_TRACE;localStorage.removeItem('trazado_eb_v3');drawRefresh();buildAll();load()};
+function drawnLL(){return [ST['EB-1'],...draw.pts.map(p=>toLL(p.x,p.z)),ST['EB-2']]}
+$('bapply').onclick=()=>{if(draw.pts.length<2){$('dinfo').textContent='Marca al menos 2 puntos.';return}
+ S.custom=drawnLL();localStorage.setItem('trazado_eb_v3',JSON.stringify(S.custom));buildAll();load();draw.on=false;$('bdraw').textContent='✏️ Dibujar';rr.domElement.style.cursor='';drawRefresh()};
+$('bcsv').onclick=()=>{const pts=S.custom||(draw.pts.length?drawnLL():null);
+ if(!pts){$('dinfo').textContent='No hay trazado: dibuja y pulsa Aplicar primero.';return}
+ const txt=pts.map(q=>q[0].toFixed(6)+','+q[1].toFixed(6)).join('\n');
+ const box=$('csvbox');box.style.display='block';box.value=txt;box.focus();box.select();
+ try{const url=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='trazado.csv';a.style.display='none';document.body.appendChild(a);a.click();
+  setTimeout(()=>{a.remove();URL.revokeObjectURL(url)},4000)}catch(e){}
+ $('dinfo').textContent=pts.length+' puntos. Si no se descargó, copia el texto del recuadro (Ctrl+C) y pégalo en un archivo trazado.csv'};
 // ---------- datos ----------
 const sev={OK:0,Operando:0,Detenida:0,Detenido:0,ALERTA:1,ALARMA:2},col={OK:0x2ca02c,Operando:0x2ca02c,Detenida:0x888888,Detenido:0x888888,ALERTA:0xe6a800,ALARMA:0xd62728};
 async function load(){
  let t;try{t=await (await fetch(CSV_URL+'?t='+Date.now())).text()}catch(e){return}
  const L=t.trim().split(/\r?\n/),H=L[0].split(',');const rows=L.slice(1).map(x=>Object.fromEntries(x.split(',').map((v,i)=>[H[i],v])));
  let h='<tr><th>ID</th><th>Q L/s</th><th>P bar</th><th>Niv %</th><th>kW</th><th>Estado</th></tr>',last=null;
- for(const d of rows){const o=S.objs[d.id];if(o&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
+ for(const d of rows){const o=S.objs[d.id];if(o&&!o.userData.fixed&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
   h+=`<tr><td>${d.id}</td><td>${d.caudal_Ls}</td><td>${d.presion_bar}</td><td>${d.nivel_pct}</td><td>${d.kw}</td><td class="${d.estado}">${d.estado}</td></tr>`;
-  if(d.actualizado)last=d.actualizado;if(d.id==='FM-EB1')S.flow.speed=(+d.caudal_Ls||0)/75*60}
+  if(d.actualizado)last=d.actualizado;if(d.id==='FM-EB0')S.q.A=+d.caudal_Ls||0;if(d.id==='FM-EB1')S.q.B=+d.caudal_Ls||0;if(d.id==='PSV-EB1')S.q.E=d.estado==='Abierta'?(+d.caudal_Ls||50):0}
+ updTab();
  for(const st of ['EB-0','EB-1','EB-2']){let s=0;rows.filter(x=>x.estacion===st).forEach(x=>s=Math.max(s,sev[x.estado]||0));
   const b=S.beacons[st];if(b){b.material.color.setHex([0x2ca02c,0xe6a800,0xd62728][s]);
    const f=rows.find(x=>x.id==='FM-'+st.replace('-',''))||{},p=rows.find(x=>x.id==='PT-'+st.replace('-',''))||{};
    const el=b.children[0]&&b.children[0].element;if(el)el.textContent=st+(f.caudal_Ls?' · '+f.caudal_Ls+' L/s':'')+(p.presion_bar?' · '+p.presion_bar+' bar':'')}}
  $('tbl').innerHTML=h;const age=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null;
- $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'')}
+ $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'');dirty=true}
 // ---------- arranque ----------
 const REG={n:-19.43,s:-19.55,w:-70.215,e:-69.965};
-const QZ={1:[13,17],2:[14,18],3:[15,18]};
+const QZ={0:[12,16],1:[13,17],2:[14,18],3:[15,18]},STEP={0:120,1:80,2:50,3:40};
 async function bestMosaic(b,zs){let last=null;for(const z of zs){const m=await mosaic(b,z,IMGU);if(m.ok===m.total)return m;last=m}return last&&last.ok>0.9*last.total?last:null}
 async function loadImagery(){
  const tok=++S.tok,q=+$('q').value,[zr,zp]=QZ[q];$('msg').textContent='Cargando imágenes satelitales…';
  const NX=4,NZ=2,ch=[];
  for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++)ch.push({b:{n:REG.n-(REG.n-REG.s)*j/NZ,s:REG.n-(REG.n-REG.s)*(j+1)/NZ,w:REG.w+(REG.e-REG.w)*i/NX,e:REG.w+(REG.e-REG.w)*(i+1)/NX}});
+ if(!S.chunks.length){S.chunks=ch;buildAll();if(!S.viewed){S.viewed=1;view('all')}}
  await Promise.all(ch.map(async c=>{c.img=await mosaic(c.b,zr,IMGU)}));
  if(tok!==S.tok)return;
+ for(const o of [...S.chunks,...S.patches])freeMesh(o);
  S.chunks=ch;S.patches=[];const ok=ch.filter(c=>c.img.ok).length;
  $('msg').textContent=S.regDEM?(ok?`Texturas cargadas (zoom ${zr}, ${ok}/${ch.length} bloques).`:'Relieve cargado; sin imágenes satelitales (revisa la conexión).'):'Sin acceso a los mapas: se muestra terreno plano.';
  buildAll();if(!S.viewed){S.viewed=1;view('all')}
- for(const id of ['EB-0','EB-1','EB-2']){const [la,lo]=ST[id],b={n:la+450/KY,s:la-450/KY,w:lo-450/KX,e:lo+450/KX};
-  Promise.all([mosaic(b,15,DEMU),bestMosaic(b,[zp,zp-1,zp-2])]).then(([d,i])=>{if(tok!==S.tok)return;S.patches.push({b,dem:toDEM(d),img:i});buildAll()})}
+ for(const id of ['EB-0','EB-1','EB-2']){const [la,lo]=ST[id],b={n:la+300/KY,s:la-300/KY,w:lo-300/KX,e:lo+300/KX};
+  Promise.all([mosaic(b,15,DEMU),bestMosaic(b,[zp,zp-1,zp-2])]).then(([d,i])=>{if(tok!==S.tok)return;S.patches.push({b,dem:toDEM(d),img:i});scheduleBuild()})}
 }
 $('q').onchange=loadImagery;
 async function init(){
+ S.custom=DEFAULT_TRACE;try{const ls=localStorage.getItem('trazado_eb_v3');if(ls)S.custom=JSON.parse(ls)}catch(e){}
  S.regDEM=toDEM(await mosaic(REG,13,DEMU));
  await loadImagery();
- try{const r=await fetch(TRACE_URL);if(r.ok){const p=parseTrace(await r.text());if(p){S.custom=p;buildAll()}}}catch(e){}
+ try{const r=await fetch(TRACE_URL);if(r.ok){const p=parseTrace(await r.text());if(p){S.custom=p;scheduleBuild()}}}catch(e){}
  load();setInterval(load,REFRESH_MS);
 }
 init();
 // ---------- bucle ----------
-const ray=new THREE.Raycaster(),mp=new THREE.Vector2();
 addEventListener('mousemove',e=>{mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);const hit=ray.intersectObjects(S.vent)[0];
  const tip=$('tip');if(hit){tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';tip.textContent=hit.object.userData.t}else tip.style.display='none'});
-let lastT=performance.now(),lodT=0;
-(function loop(now){requestAnimationFrame(loop);now=now||lastT;const dt=(now-lastT)/1000;lastT=now;
- lodT+=dt;if(lodT>.7&&S.route1){lodT=0;const R=clamp(cam.position.distanceTo(ctl.target)*0.0012,.25,20);if(R/S.R>1.5||R/S.R<.67)buildPipes()}
- const f=S.flow;if(f.curve){const len=f.curve.getLength();f.ph=(f.ph+dt*f.speed/Math.max(len,1))%1;f.dots.forEach((s,i)=>{s.position.copy(f.curve.getPointAt(((i/f.dots.length)+f.ph)%1));s.visible=f.speed>0})}
- for(const d of S.detail){const v=cam.position.distanceTo(d.c)<d.r?'':'none';d.els.forEach(e=>e.style.display=v)}
- ctl.update();rr.render(scene,cam);l2.render(scene,cam)})();
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight)});
+let lastT=performance.now(),lastFlow=0,lblT=0,lblPend=true,lodChecked=false;
+ctl.addEventListener('change',()=>{for(const m of drawG.children)if(m.userData.mk)m.scale.setScalar(Math.max(.05,cam.position.distanceTo(m.position)*.002));dirty=true;lastMove=performance.now();lodChecked=false;cam.near=clamp(cam.position.distanceTo(ctl.target)*0.01,1,500);cam.updateProjectionMatrix()});
+(function loop(now){requestAnimationFrame(loop);now=now||lastT;lastT=now;
+ if(S.dots&&now-lastFlow>40){const dt=Math.min((now-lastFlow)/1000,.2);lastFlow=now;if((S.running&&(S.q.A>0||S.q.B>0))||S.dotsDirty){updateDots(dt);S.dotsDirty=false;dirty=true}}
+ if(!lodChecked&&S.route1&&now-lastMove>250){lodChecked=true;const R=clamp(cam.position.distanceTo(ctl.target)*0.0012,.12,20);if(R/S.R>1.25||R/S.R<.8){buildPipes();dirty=true}}
+ if(dirty)lblPend=true;
+ if(lblPend&&now-lblT>300){lblPend=false;lblT=now;let ch=false;
+  for(const d of S.detail){const v=cam.position.distanceTo(d.c)<d.r?'':'none';if(d.v!==v){d.v=v;ch=true;d.els.forEach(e=>e.style.display=v)}}
+  if(S.vlab)for(const q of S.vlab){const near=cam.position.distanceTo(q.pos)<4000;const v=(near||[1,4,10,15,18,23,29,33,40,47].includes(q.n))?'':'none';if(q.v!==v){q.v=v;ch=true;q.el.style.display=v}}
+  if(ch)dirty=true}
+ if(dirty){dirty=false;rr.render(scene,cam);l2.render(scene,cam)}})();
+$('ov').onchange=()=>{if(S.ovG)S.ovG.visible=$('ov').checked;dirty=true};
+$('tab').onclick=()=>{S.running=!S.running;setTint();updTab()};
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight);S.lineMats.forEach(m=>m.resolution.set(innerWidth,innerHeight));dirty=true});
 </script></body></html>
