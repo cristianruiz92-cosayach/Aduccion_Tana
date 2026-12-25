@@ -3,7 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#cfe0ec;overflow:hidden}
-#panel{position:absolute;top:8px;left:8px;background:#fffffff0;padding:10px;border-radius:8px;max-height:94vh;overflow:auto;font-size:12px;width:340px;box-shadow:0 2px 10px #0004}
+#panel{display:none;position:absolute;top:46px;left:8px;background:#fffffff0;padding:10px;border-radius:8px;max-height:calc(100vh - 60px);overflow:auto;font-size:12px;width:300px;box-shadow:0 2px 10px #0004;z-index:4}
+#mbtn{position:fixed;top:8px;left:8px;z-index:5;margin:0;padding:7px 14px;font:700 14px system-ui;border:0;border-radius:20px;background:#1f4e9c;color:#fff;box-shadow:0 2px 8px #0006}
 button{margin:2px;padding:4px 8px;cursor:pointer}
 table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1px solid #ddd;text-align:left}
 .OK,.Operando{color:#0a7d2c}.Detenida,.Detenido{color:#888}.ALERTA{color:#c80}.ALARMA{color:#c00;font-weight:700}
@@ -14,11 +15,16 @@ table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1p
 .sw{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:middle;border:1px solid #555}
 #msg{color:#a60;margin:4px 0}
 small{color:#666}
+#ptz{position:fixed;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(3,40px);gap:4px;opacity:.3;transition:opacity .2s;z-index:5;user-select:none;-webkit-user-select:none;touch-action:none}
+#ptz:hover,#ptz:active{opacity:.9}
+#ptz button{width:40px;height:40px;margin:0;padding:0;font-size:18px;line-height:1;border:1px solid #0006;border-radius:8px;background:#ffffffb0;color:#123;touch-action:none}
+#ptz button:active{background:#fff}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
-<div id="panel"><b>Aducción de agua de mar · SCM Bullmine</b>
 <div id="tab" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);padding:7px 18px;border-radius:20px;font:700 14px system-ui;color:#fff;background:#2e7d32;box-shadow:0 2px 8px #0006;cursor:pointer;z-index:5" title="Clic para activar o detener la animación">● EN FUNCIONAMIENTO</div>
+<button id="mbtn">☰ Menú</button>
+<div id="panel"><b>Aducción de agua de mar · SCM Bullmine</b>
 <div id="upd" style="margin:4px 0"></div><label style="display:block;margin:4px 0"><input type="checkbox" id="ov" checked> Línea guía siempre visible (acero gris · HDPE negro)</label><div id="flst" style="margin:4px 0;padding:4px 6px;background:#e3f2fd;border-radius:6px"></div><div id="msg">Cargando relieve y fotos satelitales…</div>
 <div><button data-v="all">Ruta completa</button><button data-v="eb0">EB-0</button><button data-v="eb1">EB-1</button><button data-v="eb2">EB-2</button></div>
 <div style="margin:6px 0">Exageración del relieve: <input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">×1</span></div>
@@ -31,6 +37,11 @@ small{color:#666}
 <div><span class="sw" style="background:#9ea3a8"></span>Tubería de acero 14" &nbsp; <span class="sw" style="background:#141414"></span>Tubería HDPE</div>
 <hr><table id="tbl"></table>
 <small>Relieve: AWS Terrain Tiles. Imágenes: Esri World Imagery (© Esri, Maxar, Earthstar Geographics). Trazado EB-1→EB-2 según el recorrido marcado en terreno (115 puntos); cotas según el plano de perfil.</small></div>
+<div id="ptz">
+<button data-k="rl" title="Girar a la izquierda">⟲</button><button data-k="up" title="Avanzar / arriba">▲</button><button data-k="rr" title="Girar a la derecha">⟳</button>
+<button data-k="left" title="Izquierda">◀</button><button data-k="home" title="Ruta completa">⌂</button><button data-k="right" title="Derecha">▶</button>
+<button data-k="zo" title="Alejar">−</button><button data-k="down" title="Retroceder / abajo">▼</button><button data-k="zi" title="Acercar">+</button>
+</div>
 <div id="tip"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -367,6 +378,21 @@ ctl.addEventListener('change',()=>{for(const m of drawG.children)if(m.userData.m
   if(ch)dirty=true}
  if(dirty){dirty=false;rr.render(scene,cam);l2.render(scene,cam)}})();
 $('ov').onchange=()=>{if(S.ovG)S.ovG.visible=$('ov').checked;dirty=true};
+const held={};let ptzOn=false,ptzLast=0;const UP=new THREE.Vector3(0,1,0);
+function ptzStep(dt){const off=cam.position.clone().sub(ctl.target),d=off.length(),sp=d*.7*dt;
+ const fwd=new THREE.Vector3();cam.getWorldDirection(fwd);fwd.y=0;if(fwd.lengthSq()<1e-6)fwd.set(0,0,-1);fwd.normalize();
+ const right=new THREE.Vector3().crossVectors(fwd,UP).normalize(),mv=new THREE.Vector3();
+ if(held.up)mv.addScaledVector(fwd,sp);if(held.down)mv.addScaledVector(fwd,-sp);if(held.right)mv.addScaledVector(right,sp);if(held.left)mv.addScaledVector(right,-sp);
+ cam.position.add(mv);ctl.target.add(mv);
+ if(held.rl||held.rr){off.applyAxisAngle(UP,(held.rl?1:-1)*dt);cam.position.copy(ctl.target).add(off)}
+ if(held.zi||held.zo){const o2=cam.position.clone().sub(ctl.target);o2.multiplyScalar(Math.exp((held.zi?-1.1:1.1)*dt));if(o2.length()<4)o2.setLength(4);cam.position.copy(ctl.target).add(o2)}
+ ctl.update();dirty=true}
+function ptzLoop(t){if(!Object.values(held).some(Boolean)){ptzOn=false;return}const dt=Math.min((t-ptzLast)/1000,.05);ptzLast=t;ptzStep(dt);requestAnimationFrame(ptzLoop)}
+document.querySelectorAll('#ptz button').forEach(b=>{const k=b.dataset.k;
+ if(k==='home'){b.onclick=()=>view('all');return}
+ const on=e=>{e.preventDefault();held[k]=true;if(!ptzOn){ptzOn=true;ptzLast=performance.now();requestAnimationFrame(ptzLoop)}},off=()=>{held[k]=false};
+ b.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,off))});
+$('mbtn').onclick=()=>{const pn=$('panel'),o=pn.style.display==='block';pn.style.display=o?'none':'block';$('mbtn').textContent=o?'☰ Menú':'✕ Menú'};
 $('tab').onclick=()=>{S.running=!S.running;setTint();updTab()};
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight);S.lineMats.forEach(m=>m.resolution.set(innerWidth,innerHeight));dirty=true});
 </script></body></html>
