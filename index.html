@@ -11,6 +11,13 @@ table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1p
 .lbl{background:#fffe;border:1px solid #333;border-radius:4px;padding:1px 4px;font-size:11px;white-space:nowrap}
 .big{font-size:13px;font-weight:700;border-width:2px}
 #tip{position:absolute;background:#000c;color:#fff;padding:3px 6px;border-radius:4px;font-size:12px;display:none;pointer-events:none}
+.ldot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#2ecc71;box-shadow:0 0 6px 1px #2ecc71;animation:blk 1s ease-in-out infinite;vertical-align:middle}
+.ldot.off{background:#9e9e9e;box-shadow:none;animation:none}
+@keyframes blk{0%,100%{opacity:1}50%{opacity:.15}}
+.pdot:empty{display:none}
+.pdot{color:#0a7d2c;font-weight:600}
+.adt input{width:58px}
+.adt td{border:0}
 .chg{background:#ffcdd2;border:2px solid #c62828;color:#7f0000;font-size:12px;font-weight:700;padding:2px 7px;box-shadow:0 1px 6px #c6282888}
 .vl{font-size:10px;padding:0 3px;background:#fff9c4;border-color:#a68a00}
 .sw{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:middle;border:1px solid #555}
@@ -41,6 +48,22 @@ small{color:#666}
 <div id="dinfo" style="color:#c33"></div><textarea id="csvbox" readonly rows="5" style="display:none;width:100%;font-size:11px"></textarea><small>1) Vista cenital 2) Dibujar y haz clic sobre la cañería desde EB-1 hacia EB-2 (arrastrar mueve la cámara) 3) Aplicar. Se guarda en este navegador; descarga el CSV y súbelo como <code>trazado.csv</code> al repositorio.</small></div>
 <div id="route" style="margin:4px 0"></div>
 <div><span class="sw" style="background:#9ea3a8"></span>Tubería de acero 14" &nbsp; <span class="sw" style="background:#141414"></span>Tubería HDPE</div>
+<hr><button id="badm">🔒 Admin</button>
+<div id="admbox" style="display:none;margin:4px 0">
+ <div id="admlogin"><input type="password" id="admpw" placeholder="Contraseña" style="width:140px"><button id="admgo">Ingresar</button><div id="admmsg" style="color:#c00"></div></div>
+ <div id="admcfg" style="display:none"><b>⚙ Datos de estaciones</b><small> (vacío = usar planilla)</small>
+  <table class="adt"><tr><th></th><th>Flujo L/s</th><th>Presión bar</th></tr>
+  <tr><td>EB-0</td><td><input id="a0q" type="number" step="any" min="0"></td><td><input id="a0p" type="number" step="any" min="0"></td></tr>
+  <tr><td>EB-1</td><td><input id="a1q" type="number" step="any" min="0"></td><td><input id="a1p" type="number" step="any" min="0"></td></tr>
+  <tr><td colspan="3">Nivel TK-101 / 102 / 103 (%)<br><input id="a1t1" type="number" step="any" min="0" max="100"> <input id="a1t2" type="number" step="any" min="0" max="100"> <input id="a1t3" type="number" step="any" min="0" max="100"></td></tr>
+  <tr><td>EB-2</td><td><input id="a2q" type="number" step="any" min="0"></td><td><input id="a2p" type="number" step="any" min="0"></td></tr>
+  <tr><td colspan="3">Nivel TK-1 EB-2 (%)<br><input id="a2t" type="number" step="any" min="0" max="100"></td></tr></table>
+  <div style="margin:6px 0"><b>Bombas en funcionamiento</b><br>
+  EB-0: <label><input type="checkbox" id="pk_p01"> B1</label> <label><input type="checkbox" id="pk_p02"> B2</label> <label><input type="checkbox" id="pk_p03"> B3</label><br>
+  EB-1: <label><input type="checkbox" id="pk_pp109"> Eléctrica</label> <label><input type="checkbox" id="pk_pp101"> Motobomba</label><br>
+  EB-2: <label><input type="checkbox" id="pk_e2p1"> B1</label> <label><input type="checkbox" id="pk_e2p2"> B2</label> <label><input type="checkbox" id="pk_e2p3"> B3</label></div>
+  <button id="admok">Aplicar</button><button id="admclr">Restablecer</button><button id="admout">Salir</button><div id="admst" style="color:#0a7d2c"></div></div>
+</div>
 <hr><table id="tbl"></table>
 <small>Relieve: AWS Terrain Tiles. Imágenes: Esri World Imagery (© Esri, Maxar, Earthstar Geographics). Trazado EB-1→EB-2 según el recorrido marcado en terreno (115 puntos); cotas según el plano de perfil.</small></div>
 <div id="ptz">
@@ -99,6 +122,7 @@ const sun=new THREE.DirectionalLight(0xfff2dd,1.5);sun.position.set(-8000,9000,6
 const terrG=new THREE.Group(),pipeG=new THREE.Group(),stG=new THREE.Group();scene.add(terrG,pipeG,stG);
 const labS=[],labP=[];
 function lbl(txt,parent,y,cls,list){const d=document.createElement('div');d.className='lbl '+(cls||'');d.textContent=txt;const o=new CSS2DObject(d);o.position.set(0,y,0);parent.add(o);list.push(d);return d}
+function pdot(key,name,parent,y,list){const d=lbl('',parent,y,'pdot',list);(S.pd=S.pd||{})[key]={d,name};return d}
 function clearG(g,list){for(const c of [...g.children]){c.traverse(o=>{o.geometry&&o.geometry.dispose();if(o.material){o.material.map&&o.material.map.dispose();o.material.dispose()}});g.remove(c)}list.forEach(e=>e.remove());list.length=0}
 let dirty=true,lastMove=0;
 const TM=[.25,.5,1,2,4,8,16];
@@ -149,7 +173,8 @@ function makeRoutes(){
  S.route1=sample(poly1,60);if(!S.custom)fitRoute(S.route1);S.L1=S.route1.L;
  S.route0.pts.forEach(p=>p.h=gE(p.x,p.z));S.route1.pts.forEach(p=>p.h=elevAt(p.s));
  S.route3=sample([[-19.527856,-70.2014],[-19.527819,-70.201689]].map(q=>toXZ(q[0],q[1])),8);S.route3.pts.forEach(p=>p.h=gE(p.x,p.z));
- S.route2=sample(TRACE2.map(q=>toXZ(q[0],q[1])),40);S.route2.pts.forEach(p=>p.h=gE(p.x,p.z));
+ {const [bx,bz]=toXZ(...ST['EB-2']);const RED=[[-34.2,13.5],[-33.2,8.9],[-30,4],[-21.5,-1.4],[-11.3,-7.8],[0.5,-15.3],[10.9,-23],[17,-28.5]].map(o=>[bx+o[0],bz+o[1]]);
+  S.route2=sample([...RED,...TRACE2.slice(2).map(q=>toXZ(q[0],q[1]))],12);}S.route2.pts.forEach(p=>p.h=gE(p.x,p.z));
  $('route').innerHTML=`Largo del trazado EB-1→EB-2: <b>${(S.L1/1000).toFixed(2)} km</b> (diseño 28,73 km; venteos y cambios de tubería a su km exacto medido sobre el trazado)${S.custom?' · trazado real cargado':' · trazado estimado, ajustado a las cotas del perfil'}`;
 }
 const BLACK=()=>new THREE.MeshStandardMaterial({color:0x141414,roughness:.55,metalness:.05});
@@ -189,6 +214,7 @@ function buildPipes(){
   S.vlab.push({el:lbl('V-'+nTxt+' · km '+kmTxt,m,H*.5+Math.max(R*2,.8),'vl',labP),pos:m.position.clone(),n:v[0]});
   hd.userData.t=`Venteo ${String(v[0]).padStart(2,'0')} · km ${Math.floor(v[1]/1000)}+${String(v[1]%1000).padStart(3,'0')} · cota ${v[2]} m${v[3]?' (km estimado desde coordenadas)':' (diseño)'}`;pipeG.add(m);S.vent.push(hd)}
  const ptsC=S.route2.pts.map(p=>V(p));pipeG.add(tube(ptsC,R,mk('s')));
+ {const T=S.tk2,gy=T.y-3+1.2;const GR=[[-7,3],[-8,7],[-15,11],[-22,13.5]].map(o=>new THREE.Vector3(T.x+o[0],gy,T.z+o[1]));pipeG.add(tube(GR,R*.8,mk('s')))}
  const ptsR=S.route3.pts.map(p=>V(p));pipeG.add(tube(ptsR,R*.8,mk('s')));
  const vv=new THREE.Mesh(new THREE.CylinderGeometry(R*1.6,R*1.6,R*3,16),new THREE.MeshStandardMaterial({color:0xd32f2f}));vv.position.copy(ptsR[Math.min(1,ptsR.length-1)]);vv.rotation.z=Math.PI/2;pipeG.add(vv);lbl('Válvula presión máxima → piscina',vv,R*6,'',labP);
  // conexión EB-1 -> TK-1 de EB-2
@@ -246,7 +272,7 @@ function buildStations(){
  dl('Sala control / eléctrica',bx('SALA',495,530,6.5,24.5,4,0xe6d5a8),8);
  for(const [id,px,py,c] of [['100-TK-101',925,468,0x1fa36b],['100-TK-102',928,383,0x2e8b57],['100-TK-103',928,293,0x2e8b57]]){const t=cl(id,px,py,3.8,3.8,c);dl(id,t,7);addWater(t,3.8,3.8,id)}
  bx(null,1075,590,18,36.8,9,0xf0e2b0,{transparent:true,opacity:.4});
- dl('PP-101 diésel',bx('100-PP-101',1115,560,11,3,2.2,0x1f4e9c,{},.3),6);dl('PP-109 eléctrica',bx('100-PP-109',1115,400,11,2,2.2,0xd97b1a,{},.3),6);
+ dl('PP-101 diésel',bx('100-PP-101',1115,560,11,3,2.2,0x1f4e9c,{},.3),6);dl('PP-109 eléctrica',bx('100-PP-109',1115,400,11,2,2.2,0xd97b1a,{},.3),6);els.push(pdot('pp109','Bomba eléctrica',S.objs['100-PP-109'],11,labS),pdot('pp101','Motobomba',S.objs['100-PP-101'],11,labS));
  dl('Diésel 40 m³',cl('DT-01',75,610,1.7,11,0xd9c9a0,true),5);cl('DT-02',255,610,1.7,11,0xd9c9a0,true);
  dl('Piscina emergencia 4000 m³',bx('100-PS-101',665,975,78.5,27.5,.4,0x6aa5c8,{transparent:true,opacity:.85}),5);
  S.detail.push({c:new THREE.Vector3(x1,y1,z1),r:700,els});
@@ -256,12 +282,12 @@ function buildStations(){
  const E0=new THREE.Group();E0.position.set(x0,y0,z0);stG.add(E0);
  const bl=new THREE.Mesh(new THREE.BoxGeometry(18,4,9),M(0xe6d5a8));bl.position.set(0,2,0);E0.add(bl);
  const tk0=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,4.2,24),M(0x151515));tk0.position.set(0,2.1,-9);tk0.userData.fixed=1;E0.add(tk0);S.objs['000-TK-001']=tk0;
- for(let i=0;i<3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.2),M(0x1f4e9c));p.position.set(-3+i*3,4.6,0);E0.add(p);S.objs['000-PP-00'+(i+1)]=p}
- S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[lbl('EB-0: 3 bombas · 2 filtros AMIAD · TK 30 m³',bl,6,'',labS)]});
+ const e0d=[];for(let i=0;i<3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.2),M(0x1f4e9c));p.position.set(-3+i*3,4.6,0);E0.add(p);S.objs['000-PP-00'+(i+1)]=p;{const d=pdot('p0'+(i+1),'Bomba '+(i+1),p,2.5,labS);d.style.marginLeft=((i-1)*88)+'px';e0d.push(d)}}
+ S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[lbl('EB-0: 3 bombas · 2 filtros AMIAD · TK 30 m³',bl,6,'',labS),...e0d]});
  beacon('EB-0','EB-0 Bocatoma',x0,z0,y0,0x00897b);
  // EB-2
  const [x2,z2]=toXZ(...ST['EB-2']);const y2=gE(x2,z2)*EXAG;
- const e2=new THREE.Mesh(new THREE.BoxGeometry(24,5,14),M(0xe6d5a8));e2.position.set(x2-30,y2+2.5,z2+14);stG.add(e2);
+ const e2=new THREE.Mesh(new THREE.BoxGeometry(24,5,14),M(0xe6d5a8,{transparent:true,opacity:.45}));e2.position.set(x2-30,y2+2.5,z2+14);stG.add(e2);
  const tk2=new THREE.Mesh(new THREE.CylinderGeometry(5,5,6,28),M(0x2e8b57));tk2.position.set(x2-5,y2+3,z2);stG.add(tk2);S.objs['EB2-TK-1']=tk2;addWater(tk2,5,6,'EB2-TK-1');
  const PL=[[-19.449842,-69.979172],[-19.44981,-69.978973],[-19.449559,-69.979011],[-19.449591,-69.979207]].map(q=>toXZ(q[0],q[1]));
  const shp=new THREE.Shape(PL.map(q=>new THREE.Vector2(q[0],-q[1])));const pg=new THREE.ExtrudeGeometry(shp,{depth:.5,bevelEnabled:false});pg.rotateX(-Math.PI/2);
@@ -272,6 +298,7 @@ function buildStations(){
  const eb2l=[];
  for(let i=0;i<3;i++){const g=new THREE.Mesh(new THREE.BoxGeometry(5,3.2,15),M(0xc9b27c));g.position.set(x2-45+i*8,y2+1.9,z2+36);stG.add(g);S.objs['EB2-G'+(i+1)]=g;eb2l.push(lbl('G'+(i+1)+' EB-2',g,4,'',labS))}
  const dt2=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,5.7,24),M(0xd9c9a0));dt2.rotation.z=Math.PI/2;dt2.position.set(x2-15,y2+1.6,z2+34);stG.add(dt2);S.objs['EB2-DT-1']=dt2;eb2l.push(lbl('Diésel 40 m³',dt2,3,'',labS));
+ for(let i=0;i<3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(3,2.4,2.4),M(0x1f4e9c));p.position.set(x2-36+i*6,y2+1.4,z2+14);stG.add(p);S.objs['EB2-PP-00'+(i+1)]=p;{const d=pdot('e2p'+(i+1),'Bomba '+(i+1),p,4,labS);d.style.marginLeft=((i-1)*88)+'px';eb2l.push(d)}}
  S.detail.push({c:new THREE.Vector3(x2,y2,z2),r:600,els:[lbl('EB-2 · hacia planta TANA',e2,8,'',labS),...eb2l]});
  beacon('EB-2','EB-2',x2,z2,y2,0xc0392b);
  const mz=S.route2.pts[S.route2.pts.length-1];beacon('MINA','Mina TANA',mz.x,mz.z,gE(mz.x,mz.z)*EXAG,0x6d4c41);
@@ -338,8 +365,10 @@ $('bcsv').onclick=()=>{const pts=S.custom||(draw.pts.length?drawnLL():null);
 // ---------- datos ----------
 const sev={OK:0,Operando:0,Detenida:0,Detenido:0,ALERTA:1,ALARMA:2},col={OK:0x2ca02c,Operando:0x2ca02c,Detenida:0x888888,Detenido:0x888888,ALERTA:0xe6a800,ALARMA:0xd62728};
 async function load(){
- let t;try{t=await (await fetch(CSV_URL+'?t='+Date.now())).text()}catch(e){return}
+ let t='';try{t=await (await fetch(CSV_URL+'?t='+Date.now())).text()}catch(e){}
+ if(!t.trim())t='id,nombre,estacion,tipo,caudal_Ls,presion_bar,nivel_pct,estado,kw,actualizado'
  const L=t.trim().split(/\r?\n/),H=L[0].split(',');const rows=L.slice(1).map(x=>Object.fromEntries(x.split(',').map((v,i)=>[H[i],v])));
+ applyAdm(rows);
  let h='<tr><th>ID</th><th>Q L/s</th><th>P bar</th><th>Niv %</th><th>kW</th><th>Estado</th></tr>',last=null;
  for(const d of rows){const o=S.objs[d.id];if(S.water[d.id]&&d.nivel_pct!==''&&d.nivel_pct!==undefined){S.lvl[d.id]=(+d.nivel_pct)/100;setWater(S.water[d.id],S.lvl[d.id])}if(o&&!o.userData.fixed&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
   h+=`<tr><td>${d.id}</td><td>${d.caudal_Ls}</td><td>${d.presion_bar}</td><td>${d.nivel_pct}</td><td>${d.kw}</td><td class="${d.estado}">${d.estado}</td></tr>`;
@@ -348,7 +377,9 @@ async function load(){
  for(const st of ['EB-0','EB-1','EB-2']){let s=0;rows.filter(x=>x.estacion===st).forEach(x=>s=Math.max(s,sev[x.estado]||0));
   const b=S.beacons[st];if(b){b.material.color.setHex([0x2ca02c,0xe6a800,0xd62728][s]);
    const f=rows.find(x=>x.id==='FM-'+st.replace('-',''))||{},p=rows.find(x=>x.id==='PT-'+st.replace('-',''))||{};
-   const el=b.children[0]&&b.children[0].element;if(el)el.textContent=st+(f.caudal_Ls?' · '+f.caudal_Ls+' L/s':'')+(p.presion_bar?' · '+p.presion_bar+' bar':'')}}
+   const el=b.children[0]&&b.children[0].element;if(el){const ag=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null,adm=Object.keys(S.adm).some(k=>AF[k]&&AF[k][1]===st),on=adm||(ag!==null&&ag<=MAX_MIN);const ti={'EB-1':['100-TK-101','100-TK-102','100-TK-103'],'EB-2':['EB2-TK-1']}[st];let tk='';
+    if(ti){const v=ti.map(i=>{const r=rows.find(x=>x.id===i);return r&&r.nivel_pct!==''&&r.nivel_pct!==undefined?r.nivel_pct:null});if(v.some(x=>x!==null))tk=' · TK '+v.map(x=>x===null?'–':x).join('/')+'%'}
+    const tx=st+(f.caudal_Ls!==undefined&&f.caudal_Ls!==''?' · '+f.caudal_Ls+' L/s':'')+(p.presion_bar!==undefined&&p.presion_bar!==''?' · '+p.presion_bar+' bar':'')+tk;el.innerHTML='<span class="ldot'+(on?'':' off')+'"></span>'+tx}}}
  $('tbl').innerHTML=h;const age=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null;
  $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'');dirty=true}
 // ---------- arranque ----------
@@ -381,15 +412,15 @@ init();
 // ---------- bucle ----------
 addEventListener('mousemove',e=>{mp.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mp,cam);const hit=ray.intersectObjects(S.vent)[0];
  const tip=$('tip');if(hit){tip.style.display='block';tip.style.left=e.clientX+12+'px';tip.style.top=e.clientY+12+'px';tip.textContent=hit.object.userData.t}else tip.style.display='none'});
-let lastT=performance.now(),lastFlow=0,lblT=0,lblPend=true,lodChecked=false;
+let lodT=0,lastT=performance.now(),lastFlow=0,lblT=0,lblPend=true,lodChecked=false;
 ctl.addEventListener('change',()=>{for(const m of drawG.children)if(m.userData.mk)m.scale.setScalar(Math.max(.05,cam.position.distanceTo(m.position)*.002));dirty=true;lastMove=performance.now();lodChecked=false;if(S.regDEM){const g=gE(cam.position.x,cam.position.z)*EXAG+3;if(isFinite(g)&&cam.position.y<g)cam.position.y=g}cam.near=clamp(cam.position.distanceTo(ctl.target)*0.01,1,500);cam.updateProjectionMatrix()});
 (function loop(now){requestAnimationFrame(loop);now=now||lastT;const dtF=Math.min((now-lastT)/1000,.1);lastT=now;
- if(S.tour.on){const t=S.tour;if(t.play){t.s=Math.min(t.L,t.s+dtF*300*TM[t.m]);if(t.s>=t.L)t.play=false}tourCam(dtF);dirty=true;const km=t.s-(t.L-S.L1),f=m=>Math.floor(m/1000)+'+'+String(Math.floor(m%1000)).padStart(3,'0');let vt='';
+ if(S.tour.on){const t=S.tour;if(t.play){if(t.hold>0)t.hold-=dtF;else{let ns=Math.min(t.L,t.s+dtF*300*TM[t.m]);const z=t.stops.find(z=>!z.done&&ns>=z.s);if(z){z.done=true;ns=z.s;t.hold=3;t.hn=z.n}t.s=ns;if(t.s>=t.L)t.play=false}}tourCam(dtF);dirty=true;const km=t.s-(t.L-S.L1),f=m=>Math.floor(m/1000)+'+'+String(Math.floor(m%1000)).padStart(3,'0');let vt='';
   if(km>0){let b=null;for(const v of VENT){const d=v[1]-km;if(d>-40&&(!b||d<b.d))b={v,d}}
    if(b)vt=b.d<40?' · ▶ cruzando V-'+String(b.v[0]).padStart(2,'0')+' (km '+f(b.v[1])+')':' · próx. V-'+String(b.v[0]).padStart(2,'0')+' en '+Math.round(b.d)+' m (km '+f(b.v[1])+')'}
-  const tx=(km>0?'km '+f(km):'bocatoma/EB-0')+vt+' · ×'+TM[t.m]+(t.play?'':' · pausa');if(tx!==t.tx){t.tx=tx;$('tinfo').textContent=tx}}
+  const tx=(km>0?'km '+f(km):'bocatoma/EB-0')+vt+' · ×'+TM[t.m]+(t.hold>0?' · parada en '+t.hn:(t.play?'':' · pausa'));if(tx!==t.tx){t.tx=tx;$('tinfo').textContent=tx}}
  if(S.dots&&now-lastFlow>40){const dt=Math.min((now-lastFlow)/1000,.2);lastFlow=now;if((S.running&&(S.q.A>0||S.q.B>0))||S.dotsDirty){updateDots(dt);S.dotsDirty=false;dirty=true}}
- if(!lodChecked&&S.route1&&now-lastMove>250){lodChecked=true;const R=clamp(cam.position.distanceTo(ctl.target)*0.0012,.12,20);if(R/S.R>1.25||R/S.R<.8){buildPipes();dirty=true}}
+ if(S.route1&&(S.tour.on?now-lodT>400:(!lodChecked&&now-lastMove>250))){lodChecked=true;lodT=now;const R=clamp(cam.position.distanceTo(ctl.target)*0.0012,.12,20);if(R/S.R>1.25||R/S.R<.8){buildPipes();dirty=true}}
  if(dirty)lblPend=true;
  if(lblPend&&now-lblT>300){lblPend=false;lblT=now;let ch=false;
   for(const d of S.detail){const v=cam.position.distanceTo(d.c)<d.r?'':'none';if(d.v!==v){d.v=v;ch=true;d.els.forEach(e=>e.style.display=v)}}
@@ -419,14 +450,37 @@ function tourPath(){const e0=toXZ(...ST['EB-0']),a=[];
  const c=new THREE.CatmullRomCurve3(b,false,'centripetal');c.arcLengthDivisions=4000;return c}
 function tourCam(dt){const t=S.tour,c=t.curve,u=clamp(t.s/t.L,0,1),P=c.getPointAt(u),T=c.getTangentAt(u);T.y=0;if(T.lengthSq()<1e-6)T.set(1,0,0);T.normalize();
  const pos=P.clone().addScaledVector(T,-330);pos.y=P.y+170;const g=gE(pos.x,pos.z)*EXAG+6;if(isFinite(g)&&pos.y<g)pos.y=g;
- const look=c.getPointAt(clamp((t.s+260)/t.L,0,1));
- if(!t.cp){t.cp=pos.clone();t.ct=look.clone()}else{const k=1-Math.exp(-dt*5);t.cp.lerp(pos,k);t.ct.lerp(look,k)}
+ let look=c.getPointAt(clamp((t.s+260)/t.L,0,1));
+ const bk=t.hold>0&&S.beacons[t.hn];
+ if(bk){look=bk.position.clone();look.y+=8;pos.copy(look).addScaledVector(T,-110);pos.y=look.y+25;const g2=gE(pos.x,pos.z)*EXAG+6;if(isFinite(g2)&&pos.y<g2)pos.y=g2}
+ if(!t.cp){t.cp=pos.clone();t.ct=look.clone()}else{const k=1-Math.exp(-dt*(bk?7:5));t.cp.lerp(pos,k);t.ct.lerp(look,k)}
  cam.position.copy(t.cp);ctl.target.copy(t.ct);ctl.update()}
-function tourStart(){const t=S.tour;t.curve=tourPath();t.L=t.curve.getLength();t.s=0;t.cp=null;t.on=true;t.play=true;ctl.enabled=false;$('ptz').style.display='none';$('tctl').style.display='block';$('tour').style.background='#0d2b5c'}
+function tourStart(){const t=S.tour;t.curve=tourPath();t.L=t.curve.getLength();t.s=0;t.hold=0;t.stops=[{s:200,n:'EB-0'},{s:t.L-S.L1,n:'EB-1'},{s:t.L,n:'EB-2'}].map(z=>({...z,done:false}));t.cp=null;t.on=true;t.play=true;ctl.enabled=false;tourCam(.016);buildPipes();$('ptz').style.display='none';$('tctl').style.display='block';$('tour').style.background='#0d2b5c'}
 function tourStop(){const t=S.tour;t.on=false;t.play=false;ctl.enabled=true;$('ptz').style.display='grid';$('tctl').style.display='none';$('tour').style.background='#1f4e9c';ctl.update();dirty=true}
 $('tour').onclick=()=>{if(!S.tour.on&&S.route1&&S.route0)tourStart()};
 document.querySelectorAll('#tctl button').forEach(b=>b.onclick=()=>{const t=S.tour,k=b.dataset.t;
- if(k==='play'){if(t.s>=t.L)t.s=0;t.play=true}else if(k==='pause')t.play=false;else if(k==='slow')t.m=Math.max(0,t.m-1);else if(k==='fast')t.m=Math.min(TM.length-1,t.m+1);else if(k==='stop')tourStop()});
+ if(k==='play'){if(t.s>=t.L){t.s=0;t.hold=0;t.stops.forEach(z=>z.done=false)}t.play=true}else if(k==='pause')t.play=false;else if(k==='slow')t.m=Math.max(0,t.m-1);else if(k==='fast')t.m=Math.min(TM.length-1,t.m+1);else if(k==='stop')tourStop()});
+// ---------- administración ----------
+const ADM_HASH='25eed161af648b7b1112f087770b54c6ee2f8e3deebb1c1179f55b235feae030';
+const AF={a0q:['FM-EB0','EB-0','caudal','caudal_Ls'],a0p:['PT-EB0','EB-0','presion','presion_bar'],a1q:['FM-EB1','EB-1','caudal','caudal_Ls'],a1p:['PT-EB1','EB-1','presion','presion_bar'],
+ a1t1:['100-TK-101','EB-1','estanque','nivel_pct'],a1t2:['100-TK-102','EB-1','estanque','nivel_pct'],a1t3:['100-TK-103','EB-1','estanque','nivel_pct'],
+ a2q:['FM-EB2','EB-2','caudal','caudal_Ls'],a2p:['PT-EB2','EB-2','presion','presion_bar'],a2t:['EB2-TK-1','EB-2','estanque','nivel_pct']};
+const PF={p01:['000-PP-001','EB-0'],p02:['000-PP-002','EB-0'],p03:['000-PP-003','EB-0'],pp109:['100-PP-109','EB-1'],pp101:['100-PP-101','EB-1'],e2p1:['EB2-PP-001','EB-2'],e2p2:['EB2-PP-002','EB-2'],e2p3:['EB2-PP-003','EB-2']};
+function pumpDots(){for(const k in PF){const q=S.pd&&S.pd[k];if(q)q.d.innerHTML=S.adm.pumps&&S.adm.pumps[k]?'<span class="ldot"></span>'+q.name:''}}
+S.adm={};try{S.adm=JSON.parse(localStorage.getItem('adm_v1')||'{}')}catch(e){}
+function applyAdm(rows){if(S.adm.pumps)for(const k in PF){const [id,est]=PF[k];let r=rows.find(x=>x.id===id);if(!r){r={id,nombre:id,estacion:est,tipo:'bomba',caudal_Ls:'',presion_bar:'',nivel_pct:'',estado:'',kw:'',actualizado:''};rows.push(r)}r.estado=S.adm.pumps[k]?'Operando':'Detenida'}
+ pumpDots();
+for(const k in AF){const v=S.adm[k];if(v===undefined||v==='')continue;const [id,est,tipo,fld]=AF[k];
+  let r=rows.find(x=>x.id===id);if(!r){r={id,nombre:id,estacion:est,tipo,caudal_Ls:'',presion_bar:'',nivel_pct:'',estado:'OK',kw:'',actualizado:''};rows.push(r)}r[fld]=String(v)}}
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let admOk=false;
+function admFill(){for(const k in PF)$('pk_'+k).checked=!!(S.adm.pumps&&S.adm.pumps[k]);for(const k in AF)$(k).value=S.adm[k]!==undefined?S.adm[k]:''}
+$('badm').onclick=()=>{const b=$('admbox');b.style.display=b.style.display==='none'?'block':'none'};
+$('admgo').onclick=async()=>{try{if(await sha($('admpw').value)===ADM_HASH){admOk=true;$('admlogin').style.display='none';$('admcfg').style.display='block';$('badm').textContent='🔓 Admin';$('admmsg').textContent='';$('admpw').value='';admFill()}else $('admmsg').textContent='Contraseña incorrecta'}catch(e){$('admmsg').textContent='Este navegador no permite validar la contraseña (use https).'}};
+$('admpw').onkeydown=e=>{if(e.key==='Enter')$('admgo').click()};
+$('admok').onclick=()=>{if(!admOk)return;const o={};for(const k in AF){const v=$(k).value.trim();if(v!=='')o[k]=k.includes('t')&&k!=='a0q'?String(clamp(+v,0,100)):v}o.pumps={};for(const k in PF)o.pumps[k]=$('pk_'+k).checked;S.adm=o;localStorage.setItem('adm_v1',JSON.stringify(o));$('admst').textContent='Datos aplicados';load()};
+$('admclr').onclick=()=>{if(!admOk)return;S.adm={};localStorage.removeItem('adm_v1');admFill();$('admst').textContent='Restablecido a la planilla';load()};
+$('admout').onclick=()=>{admOk=false;$('admcfg').style.display='none';$('admlogin').style.display='block';$('badm').textContent='🔒 Admin';$('admbox').style.display='none';$('admst').textContent=''};
 $('mbtn').onclick=()=>{const pn=$('panel'),o=pn.style.display==='block';pn.style.display=o?'none':'block';$('mbtn').textContent=o?'☰ Menú':'✕ Menú'};
 $('tab').onclick=()=>{S.running=!S.running;setTint();updTab()};
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight);S.lineMats.forEach(m=>m.resolution.set(innerWidth,innerHeight));dirty=true});
