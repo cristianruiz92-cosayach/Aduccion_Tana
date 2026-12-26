@@ -510,7 +510,7 @@ function goPoint(g){
   const P=pts[b],Q=pts[Math.min(b+1,pts.length-1)],O=pts[Math.max(b-1,0)];const T=new THREE.Vector3(Q.x-O.x,0,Q.z-O.z);if(T.lengthSq()<1e-6)T.set(1,0,0);T.normalize();
   const tg=new THREE.Vector3(P.x,P.h*EXAG,P.z),pos=tg.clone().addScaledVector(T,-230);pos.y=tg.y+120;const gg=gE(pos.x,pos.z)*EXAG+8;if(isFinite(gg)&&pos.y<gg)pos.y=gg;flyTo(pos,tg)}}
 $('ir').onclick=()=>{const m=$('irm');m.style.display=m.style.display==='flex'?'none':'flex'};
-document.querySelectorAll('.irb').forEach(b=>b.onclick=()=>{$('irm').style.display='none';goPoint(b.dataset.g)});
+document.querySelectorAll('.irb[data-g]').forEach(b=>b.onclick=()=>{$('irm').style.display='none';goPoint(b.dataset.g)});
 $('mbtn').onclick=()=>{const pn=$('panel'),o=pn.style.display==='block';pn.style.display=o?'none':'block';$('mbtn').textContent=o?'☰ Menú':'✕ Menú'};
 $('tab').onclick=()=>{S.running=!S.running;setTint();updTab()};
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight);S.lineMats.forEach(m=>m.resolution.set(innerWidth,innerHeight));dirty=true});
