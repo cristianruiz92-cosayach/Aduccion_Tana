@@ -14,6 +14,8 @@ table{border-collapse:collapse;width:100%}td,th{padding:2px 5px;border-bottom:1p
 .ldot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:#2ecc71;box-shadow:0 0 6px 1px #2ecc71;animation:blk 1s ease-in-out infinite;vertical-align:middle}
 .ldot.off{background:#9e9e9e;box-shadow:none;animation:none}
 @keyframes blk{0%,100%{opacity:1}50%{opacity:.15}}
+.irb{text-align:left;padding:6px 10px;border:0;border-radius:6px;background:#ede7f6;cursor:pointer;font:13px system-ui}
+.irb:hover{background:#d1c4e9}
 .pdot:empty{display:none}
 .pdot{color:#0a7d2c;font-weight:600}
 .adt input{width:58px}
@@ -35,7 +37,13 @@ small{color:#666}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
-<div id="tbar" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:5"><div id="tab" style="padding:7px 18px;white-space:nowrap;border-radius:20px;font:700 14px system-ui;color:#fff;background:#2e7d32;box-shadow:0 2px 8px #0006;cursor:pointer;z-index:5" title="Clic para activar o detener la animación">● EN FUNCIONAMIENTO</div><div id="tour" style="padding:7px 18px;white-space:nowrap;border-radius:20px;font:700 14px system-ui;color:#fff;background:#1f4e9c;box-shadow:0 2px 8px #0006;cursor:pointer" title="Recorrido automático desde la bocatoma hasta EB-2">🎥 Recorrer línea</div></div>
+<div id="tbar" style="position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:5"><div id="tab" style="padding:7px 18px;white-space:nowrap;border-radius:20px;font:700 14px system-ui;color:#fff;background:#2e7d32;box-shadow:0 2px 8px #0006;cursor:pointer;z-index:5" title="Clic para activar o detener la animación">● EN FUNCIONAMIENTO</div><div id="tour" style="padding:7px 18px;white-space:nowrap;border-radius:20px;font:700 14px system-ui;color:#fff;background:#1f4e9c;box-shadow:0 2px 8px #0006;cursor:pointer" title="Recorrido automático desde la bocatoma hasta EB-2">🎥 Recorrer línea</div><div style="position:relative"><div id="ir" style="padding:7px 18px;white-space:nowrap;border-radius:20px;font:700 14px system-ui;color:#fff;background:#6a1b9a;box-shadow:0 2px 8px #0006;cursor:pointer" title="Ir con la cámara a un punto">📍 IR ▾</div>
+<div id="irm" style="display:none;position:absolute;top:42px;right:0;min-width:230px;background:#fffffff2;border-radius:10px;padding:6px;box-shadow:0 4px 14px #0007;flex-direction:column;gap:4px;font:13px system-ui">
+<button class="irb" data-g="boc">Bocatoma</button><button class="irb" data-g="eb0">EB-0</button><button class="irb" data-g="eb1">EB-1</button>
+<button class="irb" data-g="m5377">Acero → HDPE · km 5+377</button>
+<div style="font-weight:700;padding:2px 6px">PN20 - PN16 - PN16 - PN10</div>
+<button class="irb" data-g="m10400">PN20 → PN16 · km 10+400</button><button class="irb" data-g="m14487">PN16 → PN10 · km 14+487</button>
+<button class="irb" data-g="m26490">Atravieso eléctrico · km 26+490</button><button class="irb" data-g="eb2">EB-2</button></div></div></div>
 <button id="mbtn">☰ Menú</button>
 <div id="panel"><b>Aducción de agua de mar · SCM Bullmine</b>
 <div id="upd" style="margin:4px 0"></div><label style="display:block;margin:4px 0"><input type="checkbox" id="ov" checked> Línea guía siempre visible (acero gris · HDPE negro)</label><div id="flst" style="margin:4px 0;padding:4px 6px;background:#e3f2fd;border-radius:6px"></div><div id="msg">Cargando relieve y fotos satelitales…</div>
@@ -43,11 +51,10 @@ small{color:#666}
 <div style="margin:6px 0">Exageración del relieve: <input id="ex" type="range" min="1" max="3" step="0.25" value="1"> <span id="exv">×1</span></div>
 <div style="margin:6px 0">Calidad de texturas: <select id="q"><option value="0">Rápida (38 m/px)</option><option value="1" selected>Estándar (19 m/px)</option><option value="2">Alta (9,5 m/px)</option><option value="3">Máxima (4,8 m/px)</option></select><br><small>Cerca de cada estación: hasta 0,6 m/px</small></div>
 <div style="margin:6px 0">Trazado real (KML o CSV lat,lon): <input id="kml" type="file" accept=".kml,.csv,.txt,.json"></div>
-<div style="margin:6px 0;padding:6px;border:1px solid #c33;border-radius:6px"><b>Dibujar el trazado de la cañería</b><br>
+<div style="display:none"><div style="margin:6px 0;padding:6px;border:1px solid #c33;border-radius:6px"><b>Dibujar el trazado de la cañería</b><br>
 <button data-v="top">Vista cenital</button><button id="bdraw">✏️ Dibujar</button><button id="bundo">Deshacer</button><button id="bapply">Aplicar</button><button id="bcsv">Descargar CSV</button><button id="bclear">Restaurar trazado</button>
 <div id="dinfo" style="color:#c33"></div><textarea id="csvbox" readonly rows="5" style="display:none;width:100%;font-size:11px"></textarea><small>1) Vista cenital 2) Dibujar y haz clic sobre la cañería desde EB-1 hacia EB-2 (arrastrar mueve la cámara) 3) Aplicar. Se guarda en este navegador; descarga el CSV y súbelo como <code>trazado.csv</code> al repositorio.</small></div>
-<div id="route" style="margin:4px 0"></div>
-<div><span class="sw" style="background:#9ea3a8"></span>Tubería de acero 14" &nbsp; <span class="sw" style="background:#141414"></span>Tubería HDPE</div>
+<div id="route" style="margin:4px 0"></div></div>
 <hr><button id="badm">🔒 Admin</button>
 <div id="admbox" style="display:none;margin:4px 0">
  <div id="admlogin"><input type="password" id="admpw" placeholder="Contraseña" style="width:140px"><button id="admgo">Ingresar</button><div id="admmsg" style="color:#c00"></div></div>
@@ -62,9 +69,10 @@ small{color:#666}
   EB-0: <label><input type="checkbox" id="pk_p01"> B1</label> <label><input type="checkbox" id="pk_p02"> B2</label> <label><input type="checkbox" id="pk_p03"> B3</label><br>
   EB-1: <label><input type="checkbox" id="pk_pp109"> Eléctrica</label> <label><input type="checkbox" id="pk_pp101"> Motobomba</label><br>
   EB-2: <label><input type="checkbox" id="pk_e2p1"> B1</label> <label><input type="checkbox" id="pk_e2p2"> B2</label> <label><input type="checkbox" id="pk_e2p3"> B3</label></div>
+  <div style="margin:6px 0"><b>Generadores en servicio</b><table class="adt"><tr><th></th><th>% carga</th><th>Temp °C</th></tr><tr><td><label><input type="checkbox" id="pk_e1g1"> EB-1 G1</label></td><td><input id="gl_e1g1" type="number" step="any" min="0" max="100"></td><td><input id="gt_e1g1" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e1g2"> EB-1 G2</label></td><td><input id="gl_e1g2" type="number" step="any" min="0" max="100"></td><td><input id="gt_e1g2" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e1g3"> EB-1 G3</label></td><td><input id="gl_e1g3" type="number" step="any" min="0" max="100"></td><td><input id="gt_e1g3" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e1g4"> EB-1 G4</label></td><td><input id="gl_e1g4" type="number" step="any" min="0" max="100"></td><td><input id="gt_e1g4" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e1g5"> EB-1 G5</label></td><td><input id="gl_e1g5" type="number" step="any" min="0" max="100"></td><td><input id="gt_e1g5" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e2g1"> EB-2 G1</label></td><td><input id="gl_e2g1" type="number" step="any" min="0" max="100"></td><td><input id="gt_e2g1" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e2g2"> EB-2 G2</label></td><td><input id="gl_e2g2" type="number" step="any" min="0" max="100"></td><td><input id="gt_e2g2" type="number" step="any"></td></tr><tr><td><label><input type="checkbox" id="pk_e2g3"> EB-2 G3</label></td><td><input id="gl_e2g3" type="number" step="any" min="0" max="100"></td><td><input id="gt_e2g3" type="number" step="any"></td></tr></table></div>
   <button id="admok">Aplicar</button><button id="admclr">Restablecer</button><button id="admout">Salir</button><div id="admst" style="color:#0a7d2c"></div></div>
 </div>
-<hr><table id="tbl"></table>
+<div style="display:none"><table id="tbl"></table></div>
 <small>Relieve: AWS Terrain Tiles. Imágenes: Esri World Imagery (© Esri, Maxar, Earthstar Geographics). Trazado EB-1→EB-2 según el recorrido marcado en terreno (115 puntos); cotas según el plano de perfil.</small></div>
 <div id="ptz">
 <button data-k="rl" title="Girar a la izquierda">⟲</button><button data-k="up" title="Avanzar / arriba">▲</button><button data-k="rr" title="Girar a la derecha">⟳</button>
@@ -268,9 +276,9 @@ function buildStations(){
  function cl(id,px,py,r,h,c,hz){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,28),M(c));const [x,z]=Pm(px,py);if(hz){m.rotation.z=Math.PI/2;m.position.set(x+h/2,r,z)}else m.position.set(x,h/2,z);Y.add(m);if(id)S.objs[id]=m;return m}
  const slab=new THREE.Mesh(new THREE.BoxGeometry(165,3,112),M(0xd2bf94));slab.position.set(80,-1.4,-53);Y.add(slab);
  bx(null,70,450,39.5,15,.3,0x8f8f8f);
- for(let i=0;i<5;i++){const gn='G'+(5-i),g=bx(gn,80+i*78,450,5,15,3.2,0xc9b27c,{},.3);dl(gn,g,6)}
+ for(let i=0;i<5;i++){const gn='G'+(5-i),g=bx(gn,80+i*78,450,5,15,3.2,0xc9b27c,{},.3);dl(gn,g,6);els.push(pdot('e1g'+gn.slice(1),gn,g,10.5,labS))}
  dl('Sala control / eléctrica',bx('SALA',495,530,6.5,24.5,4,0xe6d5a8),8);
- for(const [id,px,py,c] of [['100-TK-101',925,468,0x1fa36b],['100-TK-102',928,383,0x2e8b57],['100-TK-103',928,293,0x2e8b57]]){const t=cl(id,px,py,3.8,3.8,c);dl(id,t,7);addWater(t,3.8,3.8,id)}
+ for(const [id,px,py,c] of [['100-TK-101',925,468,0x1fa36b],['100-TK-102',928,383,0x2e8b57],['100-TK-103',928,293,0x2e8b57]]){const t=cl(id,px,py,3.8,3.8,c);{const d=lbl(id,t,7,'',labS);els.push(d);(S.tkl=S.tkl||{})[id]={el:d,base:id}}addWater(t,3.8,3.8,id)}
  bx(null,1075,590,18,36.8,9,0xf0e2b0,{transparent:true,opacity:.4});
  dl('PP-101 diésel',bx('100-PP-101',1115,560,11,3,2.2,0x1f4e9c,{},.3),6);dl('PP-109 eléctrica',bx('100-PP-109',1115,400,11,2,2.2,0xd97b1a,{},.3),6);els.push(pdot('pp109','Bomba eléctrica',S.objs['100-PP-109'],11,labS),pdot('pp101','Motobomba',S.objs['100-PP-101'],11,labS));
  dl('Diésel 40 m³',cl('DT-01',75,610,1.7,11,0xd9c9a0,true),5);cl('DT-02',255,610,1.7,11,0xd9c9a0,true);
@@ -283,7 +291,7 @@ function buildStations(){
  const bl=new THREE.Mesh(new THREE.BoxGeometry(18,4,9),M(0xe6d5a8));bl.position.set(0,2,0);E0.add(bl);
  const tk0=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,4.2,24),M(0x151515));tk0.position.set(0,2.1,-9);tk0.userData.fixed=1;E0.add(tk0);S.objs['000-TK-001']=tk0;
  const e0d=[];for(let i=0;i<3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,1.2,1.2),M(0x1f4e9c));p.position.set(-3+i*3,4.6,0);E0.add(p);S.objs['000-PP-00'+(i+1)]=p;{const d=pdot('p0'+(i+1),'Bomba '+(i+1),p,2.5,labS);d.style.marginLeft=((i-1)*88)+'px';e0d.push(d)}}
- S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[lbl('EB-0: 3 bombas · 2 filtros AMIAD · TK 30 m³',bl,6,'',labS),...e0d]});
+ S.detail.push({c:new THREE.Vector3(x0,y0,z0),r:500,els:[...e0d]});
  beacon('EB-0','EB-0 Bocatoma',x0,z0,y0,0x00897b);
  // EB-2
  const [x2,z2]=toXZ(...ST['EB-2']);const y2=gE(x2,z2)*EXAG;
@@ -294,9 +302,9 @@ function buildStations(){
  const cx=PL.reduce((s,q)=>s+q[0],0)/4,cz=PL.reduce((s,q)=>s+q[1],0)/4,pm=new THREE.Mesh(pg,M(0x6aa5c8,{transparent:true,opacity:.85}));
  pm.position.y=Math.max(...PL.map(q=>gE(q[0],q[1])))*EXAG+.3;stG.add(pm);S.objs['EB2-PS-1']=pm;
  const pdo=new THREE.Object3D();pdo.position.set(cx,pm.position.y,cz);stG.add(pdo);const plb=lbl('Piscina EB-2',pdo,6,'',labS);
- S.tk2={x:x2,y:y2+3,z:z2};lbl('TK-1 EB-2',tk2,6,'',labS);
+ S.tk2={x:x2,y:y2+3,z:z2};(S.tkl=S.tkl||{})['EB2-TK-1']={el:lbl('TK-1 EB-2',tk2,6,'',labS),base:'TK-1 EB-2'};
  const eb2l=[];
- for(let i=0;i<3;i++){const g=new THREE.Mesh(new THREE.BoxGeometry(5,3.2,15),M(0xc9b27c));g.position.set(x2-45+i*8,y2+1.9,z2+36);stG.add(g);S.objs['EB2-G'+(i+1)]=g;eb2l.push(lbl('G'+(i+1)+' EB-2',g,4,'',labS))}
+ for(let i=0;i<3;i++){const g=new THREE.Mesh(new THREE.BoxGeometry(5,3.2,15),M(0xc9b27c));g.position.set(x2-45+i*8,y2+1.9,z2+36);stG.add(g);S.objs['EB2-G'+(i+1)]=g;eb2l.push(lbl('G'+(i+1)+' EB-2',g,4,'',labS),pdot('e2g'+(i+1),'G'+(i+1),g,8,labS))}
  const dt2=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,5.7,24),M(0xd9c9a0));dt2.rotation.z=Math.PI/2;dt2.position.set(x2-15,y2+1.6,z2+34);stG.add(dt2);S.objs['EB2-DT-1']=dt2;eb2l.push(lbl('Diésel 40 m³',dt2,3,'',labS));
  for(let i=0;i<3;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(3,2.4,2.4),M(0x1f4e9c));p.position.set(x2-36+i*6,y2+1.4,z2+14);stG.add(p);S.objs['EB2-PP-00'+(i+1)]=p;{const d=pdot('e2p'+(i+1),'Bomba '+(i+1),p,4,labS);d.style.marginLeft=((i-1)*88)+'px';eb2l.push(d)}}
  S.detail.push({c:new THREE.Vector3(x2,y2,z2),r:600,els:[lbl('EB-2 · hacia planta TANA',e2,8,'',labS),...eb2l]});
@@ -365,22 +373,22 @@ $('bcsv').onclick=()=>{const pts=S.custom||(draw.pts.length?drawnLL():null);
 // ---------- datos ----------
 const sev={OK:0,Operando:0,Detenida:0,Detenido:0,ALERTA:1,ALARMA:2},col={OK:0x2ca02c,Operando:0x2ca02c,Detenida:0x888888,Detenido:0x888888,ALERTA:0xe6a800,ALARMA:0xd62728};
 async function load(){
- let t='';try{t=await (await fetch(CSV_URL+'?t='+Date.now())).text()}catch(e){}
+ let t='';try{const rs=await fetch(CSV_URL+'?t='+Date.now());if(rs.ok)t=await rs.text()}catch(e){}
  if(!t.trim())t='id,nombre,estacion,tipo,caudal_Ls,presion_bar,nivel_pct,estado,kw,actualizado'
  const L=t.trim().split(/\r?\n/),H=L[0].split(',');const rows=L.slice(1).map(x=>Object.fromEntries(x.split(',').map((v,i)=>[H[i],v])));
  if(FB.db){try{const r=await fetch(FB.db.replace(/\/$/,'')+'/adm.json?t='+Date.now());if(r.ok){const j=await r.json();if(j&&Object.keys(j).length){S.adm=j.reset?{}:j;try{localStorage.setItem('adm_cache',JSON.stringify(S.adm))}catch(e){}}
    else if(!Object.keys(S.adm).length){try{const c=JSON.parse(localStorage.getItem('adm_cache')||'{}');if(c&&Object.keys(c).length)S.adm=c}catch(e){}}}}catch(e){}}
  applyAdm(rows);
  let h='<tr><th>ID</th><th>Q L/s</th><th>P bar</th><th>Niv %</th><th>kW</th><th>Estado</th></tr>',last=null;
- for(const d of rows){const o=S.objs[d.id];if(S.water[d.id]&&d.nivel_pct!==''&&d.nivel_pct!==undefined){S.lvl[d.id]=(+d.nivel_pct)/100;setWater(S.water[d.id],S.lvl[d.id])}if(o&&!o.userData.fixed&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
+ for(const d of rows){const o=S.objs[d.id];const tl=S.tkl&&S.tkl[d.id];if(tl&&d.nivel_pct!==''&&d.nivel_pct!==undefined)tl.el.innerHTML=tl.base+' <b style="color:#d00;font-weight:800">'+d.nivel_pct+'%</b>';if(S.water[d.id]&&d.nivel_pct!==''&&d.nivel_pct!==undefined){S.lvl[d.id]=(+d.nivel_pct)/100;setWater(S.water[d.id],S.lvl[d.id])}if(o&&!o.userData.fixed&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
   h+=`<tr><td>${d.id}</td><td>${d.caudal_Ls}</td><td>${d.presion_bar}</td><td>${d.nivel_pct}</td><td>${d.kw}</td><td class="${d.estado}">${d.estado}</td></tr>`;
   if(d.actualizado)last=d.actualizado;if(d.id==='FM-EB0')S.q.A=+d.caudal_Ls||0;if(d.id==='FM-EB1')S.q.B=+d.caudal_Ls||0;if(d.id==='PSV-EB1')S.q.E=d.estado==='Abierta'?(+d.caudal_Ls||50):0}
  updTab();
  for(const st of ['EB-0','EB-1','EB-2']){let s=0;rows.filter(x=>x.estacion===st).forEach(x=>s=Math.max(s,sev[x.estado]||0));
   const b=S.beacons[st];if(b){b.material.color.setHex([0x2ca02c,0xe6a800,0xd62728][s]);
    const f=rows.find(x=>x.id==='FM-'+st.replace('-',''))||{},p=rows.find(x=>x.id==='PT-'+st.replace('-',''))||{};
-   const el=b.children[0]&&b.children[0].element;if(el){const ag=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null,adm=Object.keys(S.adm).some(k=>AF[k]&&AF[k][1]===st),on=adm||(ag!==null&&ag<=MAX_MIN);const ti={'EB-1':['100-TK-101','100-TK-102','100-TK-103'],'EB-2':['EB2-TK-1']}[st];let tk='';
-    if(ti){const v=ti.map(i=>{const r=rows.find(x=>x.id===i);return r&&r.nivel_pct!==''&&r.nivel_pct!==undefined?r.nivel_pct:null});if(v.some(x=>x!==null))tk=' · TK '+v.map(x=>x===null?'–':x).join('/')+'%'}
+   const el=b.children[0]&&b.children[0].element;if(el){const ag=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null,adm=Object.keys(S.adm).some(k=>AF[k]&&AF[k][1]===st),on=adm||(ag!==null&&ag<=MAX_MIN);const ti={'EB-2':['EB2-TK-1']}[st];let tk='';
+    if(ti){const v=ti.map(i=>{const r=rows.find(x=>x.id===i);return r&&r.nivel_pct!==''&&r.nivel_pct!==undefined?r.nivel_pct:null});if(v.some(x=>x!==null))tk=' · TK <b style="color:#d00;font-weight:800">'+v.map(x=>x===null?'–':x).join('/')+'%</b>'}
     const tx=st+(f.caudal_Ls!==undefined&&f.caudal_Ls!==''?' · '+f.caudal_Ls+' L/s':'')+(p.presion_bar!==undefined&&p.presion_bar!==''?' · '+p.presion_bar+' bar':'')+tk;el.innerHTML='<span class="ldot'+(on?'':' off')+'"></span>'+tx}}}
  $('tbl').innerHTML=h;const age=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null;
  $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'')+(S.adm.ts?'<br>Datos de planta: '+new Date(S.adm.ts).toLocaleString('es-CL'):'');dirty=true}
@@ -472,22 +480,37 @@ const FB={db:'https://aduccion-tana-default-rtdb.firebaseio.com',key:'AIzaSyDVzP
 let admPw='';
 async function fbTok(){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB.email,password:admPw,returnSecureToken:true})});if(!r.ok)throw new Error('login');return (await r.json()).idToken}
 async function saveAdm(o){if(FB.db){const tk=await fbTok();const r=await fetch(FB.db.replace(/\/$/,'')+'/adm.json?auth='+tk,{method:'PUT',body:JSON.stringify(o)});if(!r.ok)throw new Error('HTTP '+r.status)}else localStorage.setItem('adm_v1',JSON.stringify(o))}
-const PF={p01:['000-PP-001','EB-0'],p02:['000-PP-002','EB-0'],p03:['000-PP-003','EB-0'],pp109:['100-PP-109','EB-1'],pp101:['100-PP-101','EB-1'],e2p1:['EB2-PP-001','EB-2'],e2p2:['EB2-PP-002','EB-2'],e2p3:['EB2-PP-003','EB-2']};
-function pumpDots(){for(const k in PF){const q=S.pd&&S.pd[k];if(q)q.d.innerHTML=S.adm.pumps&&S.adm.pumps[k]?'<span class="ldot"></span>'+q.name:''}}
+const PF={p01:['000-PP-001','EB-0'],p02:['000-PP-002','EB-0'],p03:['000-PP-003','EB-0'],pp109:['100-PP-109','EB-1'],pp101:['100-PP-101','EB-1'],e2p1:['EB2-PP-001','EB-2'],e2p2:['EB2-PP-002','EB-2'],e2p3:['EB2-PP-003','EB-2'],e1g1:['G1','EB-1','Detenido','generador'],e1g2:['G2','EB-1','Detenido','generador'],e1g3:['G3','EB-1','Detenido','generador'],e1g4:['G4','EB-1','Detenido','generador'],e1g5:['G5','EB-1','Detenido','generador'],e2g1:['EB2-G1','EB-2','Detenido','generador'],e2g2:['EB2-G2','EB-2','Detenido','generador'],e2g3:['EB2-G3','EB-2','Detenido','generador']};
+function pumpDots(){for(const k in PF){const q=S.pd&&S.pd[k];if(!q)continue;const on=S.adm.pumps&&S.adm.pumps[k];if(!on){q.d.innerHTML='';continue}
+ let x='<span class="ldot"></span>'+q.name;if(PF[k][3]==='generador'){const l=S.adm.gl&&S.adm.gl[k],t=S.adm.gt&&S.adm.gt[k],a=[];if(l!==undefined&&l!=='')a.push(l+' %');if(t!==undefined&&t!=='')a.push(t+' °C');if(a.length)x+='<br><b style="color:#d00;font-weight:800">'+a.join(' · ')+'</b>'}
+ q.d.innerHTML=x}}
 S.adm={};if(!FB.db)try{S.adm=JSON.parse(localStorage.getItem('adm_v1')||'{}')}catch(e){}
-function applyAdm(rows){if(S.adm.pumps)for(const k in PF){const [id,est]=PF[k];let r=rows.find(x=>x.id===id);if(!r){r={id,nombre:id,estacion:est,tipo:'bomba',caudal_Ls:'',presion_bar:'',nivel_pct:'',estado:'',kw:'',actualizado:''};rows.push(r)}r.estado=S.adm.pumps[k]?'Operando':'Detenida'}
+function applyAdm(rows){if(S.adm.pumps)for(const k in PF){const [id,est,stp,tp]=PF[k];let r=rows.find(x=>x.id===id);if(!r){r={id,nombre:id,estacion:est,tipo:tp||'bomba',caudal_Ls:'',presion_bar:'',nivel_pct:'',estado:'',kw:'',actualizado:''};rows.push(r)}r.estado=S.adm.pumps[k]?'Operando':(stp||'Detenida')}
  pumpDots();
 for(const k in AF){const v=S.adm[k];if(v===undefined||v==='')continue;const [id,est,tipo,fld]=AF[k];
   let r=rows.find(x=>x.id===id);if(!r){r={id,nombre:id,estacion:est,tipo,caudal_Ls:'',presion_bar:'',nivel_pct:'',estado:'OK',kw:'',actualizado:''};rows.push(r)}r[fld]=String(v)}}
 async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 let admOk=false;
-function admFill(){for(const k in PF)$('pk_'+k).checked=!!(S.adm.pumps&&S.adm.pumps[k]);for(const k in AF)$(k).value=S.adm[k]!==undefined?S.adm[k]:''}
+function admFill(){for(const k in PF){$('pk_'+k).checked=!!(S.adm.pumps&&S.adm.pumps[k]);if(PF[k][3]==='generador'){$('gl_'+k).value=(S.adm.gl&&S.adm.gl[k])||'';$('gt_'+k).value=(S.adm.gt&&S.adm.gt[k])||''}}for(const k in AF)$(k).value=S.adm[k]!==undefined?S.adm[k]:''}
 $('badm').onclick=()=>{const b=$('admbox');b.style.display=b.style.display==='none'?'block':'none'};
 $('admgo').onclick=async()=>{try{const pw=$('admpw').value;let ok;if(FB.db){admPw=pw;try{await fbTok();ok=true}catch(e){ok=false}}else ok=(await sha(pw)===ADM_HASH);if(ok){admOk=true;$('admlogin').style.display='none';$('admcfg').style.display='block';$('badm').textContent='🔓 Admin';$('admmsg').textContent='';$('admpw').value='';admFill()}else $('admmsg').textContent='Contraseña incorrecta'}catch(e){$('admmsg').textContent='Este navegador no permite validar la contraseña (use https).'}};
 $('admpw').onkeydown=e=>{if(e.key==='Enter')$('admgo').click()};
-$('admok').onclick=async()=>{if(!admOk)return;const o={};for(const k in AF){const v=$(k).value.trim();if(v!=='')o[k]=k.includes('t')&&k!=='a0q'?String(clamp(+v,0,100)):v}o.pumps={};for(const k in PF)o.pumps[k]=$('pk_'+k).checked;o.ts=Date.now();try{await saveAdm(o)}catch(e){$('admst').style.color='#c00';$('admst').textContent='No se pudo guardar ('+e.message+')';return}$('admst').style.color='#0a7d2c';S.adm=o;try{localStorage.setItem('adm_cache',JSON.stringify(o))}catch(e){}$('admst').textContent=FB.db?'Datos guardados y publicados para todos':'Datos aplicados (solo este navegador)';load()};
+$('admok').onclick=async()=>{if(!admOk)return;const o={};for(const k in AF){const v=$(k).value.trim();if(v!=='')o[k]=k.includes('t')&&k!=='a0q'?String(clamp(+v,0,100)):v}o.pumps={};o.gl={};o.gt={};for(const k in PF){o.pumps[k]=$('pk_'+k).checked;if(PF[k][3]==='generador'){const l=$('gl_'+k).value.trim(),t=$('gt_'+k).value.trim();if(l!=='')o.gl[k]=String(clamp(+l,0,100));if(t!=='')o.gt[k]=t}}o.ts=Date.now();try{await saveAdm(o)}catch(e){$('admst').style.color='#c00';$('admst').textContent='No se pudo guardar ('+e.message+')';return}$('admst').style.color='#0a7d2c';S.adm=o;try{localStorage.setItem('adm_cache',JSON.stringify(o))}catch(e){}$('admst').textContent=FB.db?'Datos guardados y publicados para todos':'Datos aplicados (solo este navegador)';load()};
 $('admclr').onclick=async()=>{if(!admOk)return;try{await saveAdm({reset:true,ts:Date.now()});localStorage.setItem('adm_cache','{}')}catch(e){$('admst').textContent='No se pudo guardar ('+e.message+')';return}S.adm={};admFill();$('admst').textContent='Restablecido a la planilla';load()};
 $('admout').onclick=()=>{admOk=false;admPw='';$('admcfg').style.display='none';$('admlogin').style.display='block';$('badm').textContent='🔒 Admin';$('admbox').style.display='none';$('admst').textContent=''};
+// ---------- botón IR ----------
+function flyTo(p,tg){if(S.tour&&S.tour.on)tourStop();const p0=cam.position.clone(),t0=ctl.target.clone(),st=performance.now();
+ const tick=n=>{const k=Math.min(1,(n-st)/1800),e=k*k*(3-2*k);cam.position.lerpVectors(p0,p,e);ctl.target.lerpVectors(t0,tg,e);ctl.update();dirty=true;if(k<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+function goPoint(g){
+ if(g==='eb0'){const e=stationVec('EB-0');return flyTo(new THREE.Vector3(e.x+260,e.y+110,e.z+300),new THREE.Vector3(e.x-20,e.y,e.z))}
+ if(g==='eb1'){const e=stationVec('EB-1');return flyTo(new THREE.Vector3(e.x-110,e.y+95,e.z+175),e.clone())}
+ if(g==='eb2'){const e=stationVec('EB-2');return flyTo(new THREE.Vector3(e.x-260,e.y+150,e.z+330),e.clone())}
+ if(g==='boc'){const e0=toXZ(...ST['EB-0']),x=e0[0]-200,z=e0[1],y=Math.max(gE(x,z),-6)*EXAG;return flyTo(new THREE.Vector3(x+110,y+70,z+160),new THREE.Vector3(x,y,z))}
+ if(g[0]==='m'){const m=+g.slice(1),pts=S.route1.pts;let b=0,bd=1e9;pts.forEach((q,i)=>{const d=Math.abs(q.s-m);if(d<bd){bd=d;b=i}});
+  const P=pts[b],Q=pts[Math.min(b+1,pts.length-1)],O=pts[Math.max(b-1,0)];const T=new THREE.Vector3(Q.x-O.x,0,Q.z-O.z);if(T.lengthSq()<1e-6)T.set(1,0,0);T.normalize();
+  const tg=new THREE.Vector3(P.x,P.h*EXAG,P.z),pos=tg.clone().addScaledVector(T,-230);pos.y=tg.y+120;const gg=gE(pos.x,pos.z)*EXAG+8;if(isFinite(gg)&&pos.y<gg)pos.y=gg;flyTo(pos,tg)}}
+$('ir').onclick=()=>{const m=$('irm');m.style.display=m.style.display==='flex'?'none':'flex'};
+document.querySelectorAll('.irb').forEach(b=>b.onclick=()=>{$('irm').style.display='none';goPoint(b.dataset.g)});
 $('mbtn').onclick=()=>{const pn=$('panel'),o=pn.style.display==='block';pn.style.display=o?'none':'block';$('mbtn').textContent=o?'☰ Menú':'✕ Menú'};
 $('tab').onclick=()=>{S.running=!S.running;setTint();updTab()};
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight);S.lineMats.forEach(m=>m.resolution.set(innerWidth,innerHeight));dirty=true});
