@@ -368,6 +368,7 @@ async function load(){
  let t='';try{t=await (await fetch(CSV_URL+'?t='+Date.now())).text()}catch(e){}
  if(!t.trim())t='id,nombre,estacion,tipo,caudal_Ls,presion_bar,nivel_pct,estado,kw,actualizado'
  const L=t.trim().split(/\r?\n/),H=L[0].split(',');const rows=L.slice(1).map(x=>Object.fromEntries(x.split(',').map((v,i)=>[H[i],v])));
+ if(FB.db){try{const r=await fetch(FB.db.replace(/\/$/,'')+'/adm.json?t='+Date.now());if(r.ok)S.adm=(await r.json())||{}}catch(e){}}
  applyAdm(rows);
  let h='<tr><th>ID</th><th>Q L/s</th><th>P bar</th><th>Niv %</th><th>kW</th><th>Estado</th></tr>',last=null;
  for(const d of rows){const o=S.objs[d.id];if(S.water[d.id]&&d.nivel_pct!==''&&d.nivel_pct!==undefined){S.lvl[d.id]=(+d.nivel_pct)/100;setWater(S.water[d.id],S.lvl[d.id])}if(o&&!o.userData.fixed&&col[d.estado]!==undefined)o.material.color.setHex(col[d.estado]);
@@ -377,11 +378,11 @@ async function load(){
  for(const st of ['EB-0','EB-1','EB-2']){let s=0;rows.filter(x=>x.estacion===st).forEach(x=>s=Math.max(s,sev[x.estado]||0));
   const b=S.beacons[st];if(b){b.material.color.setHex([0x2ca02c,0xe6a800,0xd62728][s]);
    const f=rows.find(x=>x.id==='FM-'+st.replace('-',''))||{},p=rows.find(x=>x.id==='PT-'+st.replace('-',''))||{};
-   const el=b.children[0]&&b.children[0].element;if(el){const ag=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null,adm=Object.keys(S.adm).some(k=>AF[k]&&AF[k][1]===st),on=adm||(ag!==null&&ag<=MAX_MIN);const ti={'EB-1':['100-TK-101','100-TK-102','100-TK-103'],'EB-2':['EB2-TK-1']}[st];let tk='';
+   const el=b.children[0]&&b.children[0].element;if(el){const ag=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null,adm=Object.keys(S.adm).some(k=>AF[k]&&AF[k][1]===st)&&(!S.adm.ts||Date.now()-S.adm.ts<=MAX_MIN*60000),on=adm||(ag!==null&&ag<=MAX_MIN);const ti={'EB-1':['100-TK-101','100-TK-102','100-TK-103'],'EB-2':['EB2-TK-1']}[st];let tk='';
     if(ti){const v=ti.map(i=>{const r=rows.find(x=>x.id===i);return r&&r.nivel_pct!==''&&r.nivel_pct!==undefined?r.nivel_pct:null});if(v.some(x=>x!==null))tk=' · TK '+v.map(x=>x===null?'–':x).join('/')+'%'}
     const tx=st+(f.caudal_Ls!==undefined&&f.caudal_Ls!==''?' · '+f.caudal_Ls+' L/s':'')+(p.presion_bar!==undefined&&p.presion_bar!==''?' · '+p.presion_bar+' bar':'')+tk;el.innerHTML='<span class="ldot'+(on?'':' off')+'"></span>'+tx}}}
  $('tbl').innerHTML=h;const age=last?(Date.now()-new Date(last.replace(' ','T')))/60000:null;
- $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'');dirty=true}
+ $('upd').innerHTML='Última actualización: '+last+(age>MAX_MIN?' <b style="color:#c00">⚠ dato antiguo</b>':'')+(S.adm.ts?'<br>Datos de planta: '+new Date(S.adm.ts).toLocaleString('es-CL'):'');dirty=true}
 // ---------- arranque ----------
 const REG={n:-19.43,s:-19.55,w:-70.215,e:-69.965};
 const QZ={0:[12,16],1:[13,17],2:[14,18],3:[15,18]},STEP={0:120,1:80,2:50,3:40};
@@ -465,9 +466,14 @@ const ADM_HASH='25eed161af648b7b1112f087770b54c6ee2f8e3deebb1c1179f55b235feae030
 const AF={a0q:['FM-EB0','EB-0','caudal','caudal_Ls'],a0p:['PT-EB0','EB-0','presion','presion_bar'],a1q:['FM-EB1','EB-1','caudal','caudal_Ls'],a1p:['PT-EB1','EB-1','presion','presion_bar'],
  a1t1:['100-TK-101','EB-1','estanque','nivel_pct'],a1t2:['100-TK-102','EB-1','estanque','nivel_pct'],a1t3:['100-TK-103','EB-1','estanque','nivel_pct'],
  a2q:['FM-EB2','EB-2','caudal','caudal_Ls'],a2p:['PT-EB2','EB-2','presion','presion_bar'],a2t:['EB2-TK-1','EB-2','estanque','nivel_pct']};
+// ---- Base de datos compartida (Firebase Realtime Database). Completar los 3 datos: ----
+const FB={db:'https://aduccion-tana-default-rtdb.firebaseio.com',key:'AIzaSyDVzPghWKEY4hbQq13RmW0ByeH8R8uzYog',email:'cruiz.cosayach@gmail.com'};
+let admPw='';
+async function fbTok(){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+FB.key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:FB.email,password:admPw,returnSecureToken:true})});if(!r.ok)throw new Error('login');return (await r.json()).idToken}
+async function saveAdm(o){if(FB.db){const tk=await fbTok();const r=await fetch(FB.db.replace(/\/$/,'')+'/adm.json?auth='+tk,{method:'PUT',body:JSON.stringify(o)});if(!r.ok)throw new Error('HTTP '+r.status)}else localStorage.setItem('adm_v1',JSON.stringify(o))}
 const PF={p01:['000-PP-001','EB-0'],p02:['000-PP-002','EB-0'],p03:['000-PP-003','EB-0'],pp109:['100-PP-109','EB-1'],pp101:['100-PP-101','EB-1'],e2p1:['EB2-PP-001','EB-2'],e2p2:['EB2-PP-002','EB-2'],e2p3:['EB2-PP-003','EB-2']};
 function pumpDots(){for(const k in PF){const q=S.pd&&S.pd[k];if(q)q.d.innerHTML=S.adm.pumps&&S.adm.pumps[k]?'<span class="ldot"></span>'+q.name:''}}
-S.adm={};try{S.adm=JSON.parse(localStorage.getItem('adm_v1')||'{}')}catch(e){}
+S.adm={};if(!FB.db)try{S.adm=JSON.parse(localStorage.getItem('adm_v1')||'{}')}catch(e){}
 function applyAdm(rows){if(S.adm.pumps)for(const k in PF){const [id,est]=PF[k];let r=rows.find(x=>x.id===id);if(!r){r={id,nombre:id,estacion:est,tipo:'bomba',caudal_Ls:'',presion_bar:'',nivel_pct:'',estado:'',kw:'',actualizado:''};rows.push(r)}r.estado=S.adm.pumps[k]?'Operando':'Detenida'}
  pumpDots();
 for(const k in AF){const v=S.adm[k];if(v===undefined||v==='')continue;const [id,est,tipo,fld]=AF[k];
@@ -476,11 +482,11 @@ async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncod
 let admOk=false;
 function admFill(){for(const k in PF)$('pk_'+k).checked=!!(S.adm.pumps&&S.adm.pumps[k]);for(const k in AF)$(k).value=S.adm[k]!==undefined?S.adm[k]:''}
 $('badm').onclick=()=>{const b=$('admbox');b.style.display=b.style.display==='none'?'block':'none'};
-$('admgo').onclick=async()=>{try{if(await sha($('admpw').value)===ADM_HASH){admOk=true;$('admlogin').style.display='none';$('admcfg').style.display='block';$('badm').textContent='🔓 Admin';$('admmsg').textContent='';$('admpw').value='';admFill()}else $('admmsg').textContent='Contraseña incorrecta'}catch(e){$('admmsg').textContent='Este navegador no permite validar la contraseña (use https).'}};
+$('admgo').onclick=async()=>{try{const pw=$('admpw').value;let ok;if(FB.db){admPw=pw;try{await fbTok();ok=true}catch(e){ok=false}}else ok=(await sha(pw)===ADM_HASH);if(ok){admOk=true;$('admlogin').style.display='none';$('admcfg').style.display='block';$('badm').textContent='🔓 Admin';$('admmsg').textContent='';$('admpw').value='';admFill()}else $('admmsg').textContent='Contraseña incorrecta'}catch(e){$('admmsg').textContent='Este navegador no permite validar la contraseña (use https).'}};
 $('admpw').onkeydown=e=>{if(e.key==='Enter')$('admgo').click()};
-$('admok').onclick=()=>{if(!admOk)return;const o={};for(const k in AF){const v=$(k).value.trim();if(v!=='')o[k]=k.includes('t')&&k!=='a0q'?String(clamp(+v,0,100)):v}o.pumps={};for(const k in PF)o.pumps[k]=$('pk_'+k).checked;S.adm=o;localStorage.setItem('adm_v1',JSON.stringify(o));$('admst').textContent='Datos aplicados';load()};
-$('admclr').onclick=()=>{if(!admOk)return;S.adm={};localStorage.removeItem('adm_v1');admFill();$('admst').textContent='Restablecido a la planilla';load()};
-$('admout').onclick=()=>{admOk=false;$('admcfg').style.display='none';$('admlogin').style.display='block';$('badm').textContent='🔒 Admin';$('admbox').style.display='none';$('admst').textContent=''};
+$('admok').onclick=async()=>{if(!admOk)return;const o={};for(const k in AF){const v=$(k).value.trim();if(v!=='')o[k]=k.includes('t')&&k!=='a0q'?String(clamp(+v,0,100)):v}o.pumps={};for(const k in PF)o.pumps[k]=$('pk_'+k).checked;o.ts=Date.now();try{await saveAdm(o)}catch(e){$('admst').style.color='#c00';$('admst').textContent='No se pudo guardar ('+e.message+')';return}$('admst').style.color='#0a7d2c';S.adm=o;$('admst').textContent=FB.db?'Datos guardados y publicados para todos':'Datos aplicados (solo este navegador)';load()};
+$('admclr').onclick=async()=>{if(!admOk)return;try{await saveAdm({})}catch(e){$('admst').textContent='No se pudo guardar ('+e.message+')';return}S.adm={};admFill();$('admst').textContent='Restablecido a la planilla';load()};
+$('admout').onclick=()=>{admOk=false;admPw='';$('admcfg').style.display='none';$('admlogin').style.display='block';$('badm').textContent='🔒 Admin';$('admbox').style.display='none';$('admst').textContent=''};
 $('mbtn').onclick=()=>{const pn=$('panel'),o=pn.style.display==='block';pn.style.display=o?'none':'block';$('mbtn').textContent=o?'☰ Menú':'✕ Menú'};
 $('tab').onclick=()=>{S.running=!S.running;setTint();updTab()};
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rr.setSize(innerWidth,innerHeight);l2.setSize(innerWidth,innerHeight);S.lineMats.forEach(m=>m.resolution.set(innerWidth,innerHeight));dirty=true});
